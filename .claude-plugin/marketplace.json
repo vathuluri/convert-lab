@@ -1,0 +1,20 @@
+{
+  "name": "vijay-tools",
+  "owner": {
+    "name": "Vijay Athuluri",
+    "url": "https://vijayathuluri.netlify.app"
+  },
+  "metadata": {
+    "description": "Tools from vijayathuluri.netlify.app labs, packaged for Claude Code."
+  },
+  "plugins": [
+    {
+      "name": "convert-lab",
+      "source": "./plugins/convert-lab",
+      "description": "Convert local video, audio, images (HEIC too), PDF, Word, EPUB, GIF and archives without uploading them. Fits files under a size, strips photo GPS, and explains every ffmpeg flag.",
+      "version": "1.0.0",
+      "category": "productivity",
+      "keywords": ["convert", "ffmpeg", "heic", "pdf", "gif", "privacy"]
+    }
+  ]
+}

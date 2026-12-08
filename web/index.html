@@ -1,0 +1,2038 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>Convert Lab — Local File Converter</title>
+<meta name="description" content="Convert video, audio, images, PDFs, documents, GIFs and archives in the browser. Nothing uploads. Every conversion shows what happened under the hood."/>
+<link rel="alternate" type="text/markdown" href="convert-lab.llms.md" title="Convert Lab guide for AI agents"/>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+<!-- Astryx design system, neutral theme (MIT, Meta): semantic tokens + light/dark via light-dark() -->
+<link rel="stylesheet" href="vendor/astryx/theme-neutral.css"/>
+<script>
+/* Apply the saved light/dark choice before first paint, so there is no flash. Astryx keys off html[data-theme]. */
+try { const t = localStorage.getItem('convert-lab-theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch {}
+</script>
+<style>
+/* Everything below reads Astryx semantic tokens. The :root values are fallbacks
+   for browsers without @scope; inside [data-astryx-theme] the theme wins. */
+:root{
+  color-scheme:light dark;
+  --font-weight-normal:400;--font-weight-medium:500;--font-weight-semibold:600;--font-weight-bold:700;
+  --font-family-body:Figtree,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+  --font-family-code:ui-monospace,"SF Mono",Monaco,Consolas,monospace;
+  --color-background-body:light-dark(#f1f1f1,#1b1b1b);--color-background-card:light-dark(#fff,#1b1b1b);
+  --color-background-surface:light-dark(#fff,#262626);--color-background-muted:light-dark(#f1f1f1,#1b1b1b);
+  --color-accent:light-dark(#1b1b1b,#f1f1f1);--color-on-accent:light-dark(#fff,#111);
+  --color-neutral:light-dark(#0000000f,#ffffff1a);--color-overlay-hover:light-dark(#0000000d,#ffffff0d);
+  --color-text-primary:light-dark(#000,#fff);--color-text-secondary:light-dark(#474747,#9e9e9e);--color-text-disabled:light-dark(#919191,#525252);
+  --color-text-info:light-dark(#0067ce,#a1caff);--color-text-error:light-dark(#c0262c,#ffaea7);
+  --color-success-muted:light-dark(#bce0bb,#90ca903d);--color-on-success-muted:light-dark(#00490b,#90ca90);
+  --color-warning-muted:light-dark(#fae19e,#e2b6233d);--color-on-warning-muted:light-dark(#4b3900,#eec448);
+  --color-error-muted:light-dark(#ffc4be,#ff98903d);--color-on-error-muted:light-dark(#76000c,#ffaea7);
+  --color-border:light-dark(#00000014,#ffffff1a);--color-border-emphasized:light-dark(#d4d4d4,#525252);
+  --radius-inner:.375rem;--radius-element:.625rem;--radius-container:.75rem;--radius-full:9999px;
+  --shadow-low:0 2px 4px light-dark(#0000000d,#00000040),0 4px 8px light-dark(#0000001a,#00000066);
+  --duration-fast:125ms;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+[hidden]{display:none!important}
+/* explicit choice beats the system setting; light-dark() tokens follow color-scheme */
+html[data-theme="light"]{color-scheme:light}
+html[data-theme="dark"]{color-scheme:dark}
+.hdr-right{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.themes{display:flex;gap:2px;background:var(--color-neutral);padding:3px;border-radius:var(--radius-element)}
+.themes button{border:0;background:none;height:28px;padding:0 10px;border-radius:var(--radius-inner);cursor:pointer;color:var(--color-text-secondary);font-size:13px;display:inline-flex;align-items:center;gap:5px}
+.themes button svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.themes button.on{background:var(--color-background-surface);color:var(--color-text-primary);box-shadow:var(--shadow-low)}
+@media (max-width:520px){.themes button span{display:none}}
+html,body{background:var(--color-background-body);color:var(--color-text-primary);font-family:var(--font-family-body);font-size:14px;line-height:1.45}
+button,input,select{font:inherit;color:inherit}
+a{color:var(--color-text-info)}
+code,.mono{font-family:var(--font-family-code);font-size:12px}
+:focus-visible{outline:2px solid var(--color-accent);outline-offset:2px}
+
+/* header edges line up with the 1440px content column below */
+.hdr{background:var(--color-background-card);border-bottom:1px solid var(--color-border);padding:14px max(24px, calc((100vw - 1440px) / 2 + 24px));display:flex;align-items:center;justify-content:space-between;gap:16px;position:sticky;top:0;z-index:10;flex-wrap:wrap}
+.brand{font-size:17px;font-weight:700;letter-spacing:-.01em}
+.brand small{font-weight:400;color:var(--color-text-secondary);font-size:13px;margin-left:10px;letter-spacing:0}
+.sub{font-size:13px;color:var(--color-text-secondary)}
+.views{display:flex;gap:2px;background:var(--color-neutral);padding:3px;border-radius:var(--radius-element)}
+.views button{border:0;background:none;padding:6px 14px;border-radius:var(--radius-inner);cursor:pointer;font-weight:500;color:var(--color-text-secondary);transition:background var(--duration-fast)}
+.views button.on{background:var(--color-background-surface);color:var(--color-text-primary);box-shadow:var(--shadow-low)}
+
+.layout{display:grid;grid-template-columns:220px minmax(0,1fr) 360px;gap:20px;max-width:1440px;margin:0 auto;padding:20px 24px}
+.card{background:var(--color-background-card);border:1px solid var(--color-border);border-radius:var(--radius-container)}
+.nav{align-self:start;position:sticky;top:74px;max-height:calc(100vh - 94px);overflow:auto;padding-right:4px;scrollbar-width:thin;scrollbar-color:transparent transparent}
+.nav:hover{scrollbar-color:var(--color-border-emphasized) transparent}
+.nav h4{font-size:12px;font-weight:600;color:var(--color-text-secondary);margin:18px 10px 4px}
+.nav h4:first-child{margin-top:2px}
+.nav button{display:block;width:100%;text-align:left;border:0;background:none;padding:6px 10px;border-radius:var(--radius-inner);cursor:pointer;color:var(--color-text-primary);font-size:14px;transition:background var(--duration-fast)}
+.nav button:hover{background:var(--color-overlay-hover)}
+.nav button.on{background:var(--color-neutral);font-weight:600}
+.nav-select{display:none}
+
+.work{padding:28px;min-width:0;align-self:start}
+.work h2{font-size:22px;font-weight:600;letter-spacing:-.01em}
+.idea{margin:10px 0 20px;padding:2px 0 2px 14px;border-left:3px solid var(--color-border-emphasized);font-size:14px;color:var(--color-text-secondary)}
+.idea b{color:var(--color-text-primary);font-weight:600}
+.drop{display:block;border:1.5px dashed var(--color-border-emphasized);border-radius:var(--radius-container);padding:30px 16px;text-align:center;cursor:pointer;transition:background var(--duration-fast),border-color var(--duration-fast)}
+.drop:hover,.drop.over{background:var(--color-overlay-hover);border-color:var(--color-accent)}
+.drop strong{display:block;font-size:15px;font-weight:600;margin-bottom:2px}
+.drop span{color:var(--color-text-secondary);font-size:13px}
+.files{margin-top:12px;display:flex;flex-direction:column;gap:6px}
+.file{display:flex;align-items:center;gap:10px;padding:8px 12px;border:1px solid var(--color-border);border-radius:var(--radius-element);cursor:pointer;min-width:0;background:var(--color-background-surface)}
+.file.sel{border-color:var(--color-accent)}
+.file .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.file .sz{color:var(--color-text-secondary);font-size:12px;white-space:nowrap}
+.badge{font-family:var(--font-family-code);font-size:11px;padding:2px 8px;border-radius:var(--radius-full);background:var(--color-neutral);white-space:nowrap}
+.badge.warn{background:var(--color-warning-muted);color:var(--color-on-warning-muted)}
+.x{border:0;background:none;cursor:pointer;color:var(--color-text-secondary);font-size:17px;line-height:1;padding:0 3px;border-radius:var(--radius-inner)}
+.x:hover{color:var(--color-text-primary);background:var(--color-overlay-hover)}
+/* Options: a fixed grid. Every label sits on one line, every control on the next, hints underneath,
+   so columns line up no matter how long a hint is. */
+.opts{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:18px 16px;margin:24px 0 0;padding-top:20px;border-top:1px solid var(--color-border);align-items:start}
+.opt{display:flex;flex-direction:column;gap:6px;min-width:0}
+.opt label{font-size:13px;font-weight:500;color:var(--color-text-primary);line-height:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.opt .hint{font-size:12px;line-height:16px;color:var(--color-text-secondary)}
+.opt .input{width:100%}
+.opt.check{grid-column:1/-1;flex-direction:row;align-items:center;gap:10px;flex-wrap:wrap}
+.opt.check .hint{margin:0}
+.input{border:1px solid var(--color-border-emphasized);border-radius:var(--radius-element);padding:7px 11px;background:var(--color-background-surface);min-width:0;height:36px}
+.input:focus{outline:2px solid var(--color-accent);outline-offset:-1px}
+input[type=range].input{height:auto;accent-color:var(--color-accent)}
+input[type=radio],input[type=checkbox]{accent-color:var(--color-accent)}
+select.input{cursor:pointer}
+.chk{display:flex;align-items:center;gap:8px;font-size:14px;cursor:pointer}
+.predict{margin-top:20px;padding:10px 14px;border-radius:var(--radius-element);background:var(--color-background-muted);font-size:13px;color:var(--color-text-secondary);display:flex;gap:6px 18px;flex-wrap:wrap;align-items:center}
+.predict label{display:flex;gap:6px;align-items:center;cursor:pointer;color:var(--color-text-primary);font-size:14px}
+.go{margin-top:20px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.btn{border:0;background:var(--color-accent);color:var(--color-on-accent);padding:0 18px;height:36px;display:inline-flex;align-items:center;border-radius:var(--radius-element);font-weight:600;cursor:pointer;text-decoration:none;transition:opacity var(--duration-fast)}
+.btn:hover{opacity:.88}
+.btn:disabled{opacity:.35;cursor:not-allowed}
+.btn.ghost{background:var(--color-neutral);color:var(--color-text-primary)}
+.status{font-size:13px;color:var(--color-text-secondary);min-width:0}
+.bar{height:3px;background:var(--color-neutral);border-radius:var(--radius-full);overflow:hidden;margin-top:14px;visibility:hidden}
+.bar.on{visibility:visible}
+.bar i{display:block;height:100%;width:0;background:var(--color-accent);transition:width .2s}
+.results{margin-top:18px;display:flex;flex-direction:column;gap:8px}
+.res{border:1px solid var(--color-border);border-radius:var(--radius-element);padding:10px 12px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;background:var(--color-background-surface)}
+.res .nm{font-weight:500;flex:1;min-width:140px;overflow-wrap:anywhere}
+.res .meta{font-size:12px;color:var(--color-text-secondary);font-weight:400}
+.res img,.res video{max-height:72px;max-width:120px;border-radius:var(--radius-inner);border:1px solid var(--color-border);background:repeating-conic-gradient(#ccc 0 25%,#fff 0 50%) 0 0/12px 12px}
+.res audio{max-width:240px;height:32px}
+.err{background:var(--color-error-muted);color:var(--color-on-error-muted);border-color:transparent;white-space:pre-wrap;font-family:var(--font-family-code);font-size:12px}
+.sheets{display:flex;flex-wrap:wrap;gap:16px;margin-top:20px}
+.sheet{position:relative;width:min(240px,100%);background:#fff;border:1px solid var(--color-border);box-shadow:0 1px 5px rgba(0,0,0,.14);border-radius:2px;overflow:hidden}
+.sheet .cell{position:absolute;outline:1px dashed #c4c4c4;overflow:hidden}
+.sheet .ph{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);overflow:hidden}
+.sheet .ph img{position:absolute;left:50%;top:50%;max-width:none}
+.sheet .dpi{position:absolute;left:3px;bottom:3px;font-size:10px;line-height:14px;padding:0 6px;border-radius:8px;background:rgba(0,0,0,.68);color:#fff}
+.sheet .dpi.low{background:#b45309}
+.sheet .none{position:absolute;inset:0;display:grid;place-items:center;text-align:center;font-size:10px;color:#777;padding:4px}
+.sheet-cap{margin-top:10px;font-size:13px;line-height:19px;color:var(--color-text-secondary)}
+.verdict{margin-top:12px;padding:10px 14px;border-radius:var(--radius-element);background:var(--color-success-muted);color:var(--color-on-success-muted);font-size:14px}
+.verdict.miss{background:var(--color-warning-muted);color:var(--color-on-warning-muted)}
+
+.hood{align-self:start;position:sticky;top:74px;max-height:calc(100vh - 94px);display:flex;flex-direction:column;min-width:0}
+.tabs{display:flex;gap:4px;padding:0 12px;border-bottom:1px solid var(--color-border)}
+.tab{padding:12px 6px;margin:0 4px;font-size:14px;font-weight:500;color:var(--color-text-secondary);border:0;background:none;border-bottom:2px solid transparent;cursor:pointer}
+.tab.on{color:var(--color-text-primary);border-bottom-color:var(--color-accent);font-weight:600}
+.hood-body{padding:16px;overflow:auto;font-size:14px}
+.hood-body h5{font-size:13px;font-weight:600;color:var(--color-text-primary);margin:16px 0 6px}
+.hood-body h5:first-child{margin-top:0}
+.hood-body p{margin-bottom:8px}
+.empty{color:var(--color-text-secondary);font-size:14px}
+.hex{font-family:var(--font-family-code);font-size:11.5px;line-height:1.7;background:var(--color-background-muted);border:1px solid var(--color-border);border-radius:var(--radius-element);padding:8px 10px;overflow-x:auto;white-space:pre}
+.hex mark{background:var(--color-warning-muted);color:var(--color-on-warning-muted);border-radius:2px}
+.hex .off{color:var(--color-text-disabled)}
+.step{border-left:2px solid var(--color-border-emphasized);padding:2px 0 12px 14px;position:relative}
+.step::before{content:"";position:absolute;left:-5px;top:7px;width:8px;height:8px;border-radius:50%;background:var(--color-accent)}
+.step .t{font-weight:600;display:flex;justify-content:space-between;gap:8px}
+.step .t span{font-family:var(--font-family-code);font-weight:400;color:var(--color-text-secondary);font-size:11px;white-space:nowrap}
+.step .d{color:var(--color-text-secondary);font-size:13px}
+.step pre{margin-top:6px}
+.flags{width:100%;border-collapse:collapse;margin-top:6px;font-size:12.5px}
+.flags td{border-top:1px solid var(--color-border);padding:6px 4px;vertical-align:top}
+.flags td:first-child{font-family:var(--font-family-code);font-size:12px;white-space:nowrap;padding-right:10px}
+.cmd{font-family:var(--font-family-code);font-size:11.5px;background:var(--color-background-muted);border:1px solid var(--color-border);border-radius:var(--radius-element);padding:8px 10px;overflow-wrap:anywhere;margin-top:6px}
+.filehead{font-weight:600;margin:16px 0 8px;padding-top:14px;border-top:1px solid var(--color-border)}
+.filehead:first-child{margin-top:0;padding-top:0;border-top:0}
+
+/* recipes & agents */
+.recipe-steps{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 16px}
+.recipe-steps .badge{font-size:12px;padding:4px 10px}
+.recipe-steps .arrow{color:var(--color-text-secondary)}
+.count{display:inline-block;min-width:18px;padding:0 5px;border-radius:var(--radius-full);background:var(--color-accent);color:var(--color-on-accent);font-size:11px;line-height:18px;text-align:center;margin-left:2px}
+.agent-status{padding:10px 12px;border-radius:var(--radius-element);background:var(--color-background-muted);border:1px solid var(--color-border);font-size:13px;margin-bottom:12px}
+.agent-status.live{background:var(--color-success-muted);color:var(--color-on-success-muted);border-color:transparent}
+.tool-row{padding:8px 0;border-top:1px solid var(--color-border)}
+.tool-row code{font-weight:600;font-size:12.5px}
+.tool-row p{font-size:12.5px;color:var(--color-text-secondary);margin:2px 0 0}
+.hint-pill{font-size:10.5px;padding:1px 7px;border-radius:var(--radius-full);background:var(--color-neutral);margin-left:6px;font-family:var(--font-family-body);font-weight:500}
+.calls td{font-size:12px}
+.calls td:first-child{color:var(--color-text-secondary);font-family:var(--font-family-code)}
+.calls .bad{color:var(--color-text-error)}
+pre.snippet{font-family:var(--font-family-code);font-size:11.5px;background:var(--color-background-muted);border:1px solid var(--color-border);border-radius:var(--radius-element);padding:8px 10px;overflow-x:auto;white-space:pre;margin:6px 0 10px}
+
+/* unit & time */
+.tool-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-bottom:14px}
+.utable{width:100%;border-collapse:collapse;font-size:14px}
+.utable td{padding:7px 10px;border-top:1px solid var(--color-border)}
+.utable td:last-child{text-align:right;font-family:var(--font-family-code)}
+.utable tr.hit{background:var(--color-neutral);font-weight:600}
+.formula{font-family:var(--font-family-code);font-size:12.5px;background:var(--color-background-muted);border:1px solid var(--color-border);padding:9px 12px;border-radius:var(--radius-element);margin:8px 0 14px;overflow-wrap:anywhere}
+.zone{display:grid;grid-template-columns:minmax(0,1fr) auto 20px;gap:10px;padding:9px 10px;border-top:1px solid var(--color-border);align-items:center}
+@media (max-width:520px){.zone{grid-template-columns:minmax(0,1fr) 20px}.zone .when{grid-row:2;grid-column:1/-1}}
+.zone .when{font-family:var(--font-family-code)}
+.zone .off{font-size:12px;color:var(--color-text-secondary)}
+.sect{margin-top:24px}
+.sect h3{font-size:16px;font-weight:600;margin-bottom:8px}
+
+/* learn */
+.learn{max-width:1000px;margin:0 auto;padding:28px 24px 64px}
+.learn>h2{font-size:26px;font-weight:600;letter-spacing:-.015em;margin-bottom:6px}
+.learn>p{color:var(--color-text-secondary);margin-bottom:22px;font-size:15px}
+.concepts{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
+.concept{padding:20px}
+.concept h3{font-size:16px;font-weight:600;margin-bottom:8px}
+.concept p{font-size:14px;margin-bottom:10px;color:var(--color-text-secondary)}
+.concept p b{color:var(--color-text-primary)}
+.concept .try{font-size:13px}
+.concept .try button{border:0;background:none;color:var(--color-text-info);cursor:pointer;padding:0;text-decoration:underline;text-underline-offset:2px}
+details.quiz{margin-top:10px;font-size:14px;border-top:1px solid var(--color-border);padding-top:10px}
+details.quiz summary{cursor:pointer;font-weight:500}
+details.quiz div{margin-top:6px;color:var(--color-text-secondary)}
+.handmade{margin-top:28px;padding:20px}
+.handmade h3{font-size:16px;font-weight:600;margin-bottom:8px}
+.handmade li{margin:5px 0 5px 18px;font-size:14px}
+
+@media (max-width:1180px){.layout{grid-template-columns:200px minmax(0,1fr)}.hood{grid-column:2;position:static;max-height:none}}
+@media (max-width:760px){
+  .layout{grid-template-columns:1fr;padding:12px 16px}
+  .nav{display:none}.nav-select{display:block;width:100%}
+  .hood{grid-column:1}
+  .hdr{padding:12px 16px}
+  .work{padding:18px}
+}
+</style>
+</head>
+<body data-astryx-theme="neutral">
+<header class="hdr">
+  <div>
+    <div class="brand">Convert Lab <small>video · audio · image · PDF · docs · GIF · archives</small></div>
+    <div class="sub">Everything runs in this tab. Files are never uploaded, and each conversion shows how it works.</div>
+  </div>
+  <div class="hdr-right">
+    <nav class="views" aria-label="View">
+      <button data-view="convert" class="on">Convert</button>
+      <button data-view="learn">Learn</button>
+    </nav>
+    <div class="themes" role="radiogroup" aria-label="Color theme">
+      <button data-theme-set="light" role="radio" title="Light"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg><span>Light</span></button>
+      <button data-theme-set="dark" role="radio" title="Dark"><svg viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg><span>Dark</span></button>
+      <button data-theme-set="system" role="radio" title="Match system"><svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg><span>Auto</span></button>
+    </div>
+  </div>
+</header>
+
+<div id="view-convert" class="layout">
+  <aside class="nav" id="nav" aria-label="Converters"></aside>
+  <select id="navSelect" class="nav-select input" aria-label="Converter"></select>
+  <main class="work card" id="work"></main>
+  <aside class="hood card" aria-label="Under the hood">
+    <div class="tabs">
+      <button class="tab on" data-hood="inspect">Inspect bytes</button>
+      <button class="tab" data-hood="pipeline">Pipeline</button>
+      <button class="tab" data-hood="agents">Agents <span class="count" id="agentCount" hidden></span></button>
+    </div>
+    <div id="hood-inspect" class="hood-body"></div>
+    <div id="hood-pipeline" class="hood-body" hidden></div>
+    <div id="hood-agents" class="hood-body" hidden></div>
+  </aside>
+</div>
+<div id="view-learn" class="learn" hidden></div>
+
+<script type="module">
+/* ============================================================
+   Convert Lab. Libraries are loaded only when a converter needs them.
+   Written by hand (no library): format sniffing, ZIP read/write + CRC-32,
+   TAR read/write, ICO writer, EPUB packaging, unit + time-zone math.
+   ============================================================ */
+
+const CDN = {
+  heic2any: 'https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js',
+  jspdf: 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js',
+  pdfjs: 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js',
+  pdfjsWorker: 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js',
+  mammoth: 'https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js',
+  html2pdf: 'https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js',
+  docx: 'https://unpkg.com/docx@8.5.0/build/index.umd.js',
+  tracer: 'https://cdn.jsdelivr.net/npm/imagetracerjs@1.2.6/imagetracer_v1.2.6.js',
+  marked: 'https://cdnjs.cloudflare.com/ajax/libs/marked/9.1.6/marked.min.js',
+  ffCore: 'https://unpkg.com/@ffmpeg/core@0.12.6/dist/esm/ffmpeg-core.js',
+  ffWasm: 'https://unpkg.com/@ffmpeg/core@0.12.6/dist/esm/ffmpeg-core.wasm',
+};
+
+/* ---------- small helpers ---------- */
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmtBytes = n => n < 1024 ? n + ' B' : n < 1048576 ? (n / 1024).toFixed(1) + ' KB' : n < 1073741824 ? (n / 1048576).toFixed(2) + ' MB' : (n / 1073741824).toFixed(2) + ' GB';
+const extOf = n => (n.includes('.') ? n.split('.').pop() : '').toLowerCase();
+const baseOf = n => n.replace(/\.[^.\/]+$/, '') || 'file';
+const hex2 = b => b.toString(16).padStart(2, '0').toUpperCase();
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const loaded = {};
+function loadScript(key) {
+  return loaded[key] ||= new Promise((res, rej) => {
+    const s = document.createElement('script');
+    s.src = CDN[key]; s.onload = res;
+    s.onerror = () => { delete loaded[key]; rej(new Error('Could not load ' + CDN[key] + ' (offline?)')); };
+    document.head.appendChild(s);
+  });
+}
+async function fetchBlobURL(url, type, onProgress) {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error('Download failed: ' + url);
+  const total = +res.headers.get('content-length') || 0;
+  const reader = res.body.getReader(); const chunks = []; let got = 0;
+  for (;;) { const { done, value } = await reader.read(); if (done) break; chunks.push(value); got += value.length; onProgress?.(got, total); }
+  return URL.createObjectURL(new Blob(chunks, { type }));
+}
+async function streamThrough(u8, ts) { return new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(ts)).arrayBuffer()); }
+const gzip = u8 => streamThrough(u8, new CompressionStream('gzip'));
+const gunzip = u8 => streamThrough(u8, new DecompressionStream('gzip'));
+const deflateRaw = u8 => streamThrough(u8, new CompressionStream('deflate-raw'));
+const inflateRaw = u8 => streamThrough(u8, new DecompressionStream('deflate-raw'));
+// rows = how many 16-byte lines of data to show; printed 8 bytes per line so it fits the side panel
+function hexdump(u8, highlight = [0, 0], rows = 3) {
+  const W = 8; let out = '';
+  for (let r = 0; r < rows * 2 && r * W < u8.length; r++) {
+    let hx = '', as = '';
+    for (let i = r * W; i < r * W + W; i++) {
+      if (i >= u8.length) { hx += '   '; continue; }
+      const on = i >= highlight[0] && i < highlight[0] + highlight[1];
+      const h = hex2(u8[i]), c = u8[i] >= 32 && u8[i] < 127 ? esc(String.fromCharCode(u8[i])) : '·';
+      hx += (on ? `<mark>${h}</mark>` : h) + ' ';
+      as += on ? `<mark>${c}</mark>` : c;
+    }
+    out += `<span class="off">${(r * W).toString(16).padStart(4, '0')}</span>  ${hx} ${as}\n`;
+  }
+  return out;
+}
+
+/* ============================================================
+   1. FORMAT SNIFFING: read the first bytes, not the extension
+   ============================================================ */
+const FMT = {
+  png: 'PNG image', apng: 'Animated PNG', jpg: 'JPEG image', webp: 'WebP image', gif: 'GIF image', bmp: 'BMP image', avif: 'AVIF image',
+  heic: 'HEIC image', svg: 'SVG vector', ico: 'ICO icon', mp4: 'MP4 video', mov: 'QuickTime MOV', webm: 'WebM video', mkv: 'Matroska MKV',
+  avi: 'AVI video', flv: 'Flash video', wmv: 'Windows Media', '3gp': '3GP video', mp3: 'MP3 audio', wav: 'WAV audio', ogg: 'Ogg audio',
+  opus: 'Opus audio', m4a: 'M4A audio', flac: 'FLAC audio', aac: 'AAC audio', pdf: 'PDF document', docx: 'Word document',
+  xlsx: 'Excel workbook', pptx: 'PowerPoint deck', epub: 'EPUB ebook', zip: 'ZIP archive', tar: 'TAR archive', gz: 'Gzip stream',
+  md: 'Markdown', txt: 'Plain text', html: 'HTML', unknown: 'Unknown',
+};
+const FAMILY = {
+  png: 'image', apng: 'image', jpg: 'image', webp: 'image', gif: 'image', bmp: 'image', avif: 'image', heic: 'image', svg: 'image', ico: 'image',
+  mp4: 'video', mov: 'video', webm: 'video', mkv: 'video', avi: 'video', flv: 'video', wmv: 'video', '3gp': 'video',
+  mp3: 'audio', wav: 'audio', ogg: 'audio', opus: 'audio', m4a: 'audio', flac: 'audio', aac: 'audio',
+  pdf: 'pdf', docx: 'docx', epub: 'epub', md: 'text', txt: 'text', html: 'text', zip: 'archive', tar: 'archive', gz: 'archive',
+};
+const EXT_ALIAS = { jpeg: 'jpg', jfif: 'jpg', jpe: 'jpg', heif: 'heic', htm: 'html', tgz: 'gz', markdown: 'md', m4v: 'mp4', oga: 'ogg' };
+
+function sniff(b, name) {
+  const ascii = (o, n) => String.fromCharCode(...b.subarray(o, o + n));
+  const is = (o, arr) => arr.every((v, i) => b[o + i] === v);
+  const R = (fmt, sig, why) => ({ fmt, sig, why });
+  if (is(0, [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])) {
+    // walk PNG chunks: an acTL chunk before the first IDAT means APNG
+    let p = 8;
+    while (p + 8 <= b.length) {
+      const len = (b[p] << 24 | b[p + 1] << 16 | b[p + 2] << 8 | b[p + 3]) >>> 0, type = ascii(p + 4, 4);
+      if (type === 'acTL') return R('apng', [0, 8], 'PNG signature, plus an <code>acTL</code> (animation control) chunk before the image data. That makes it an animated PNG.');
+      if (type === 'IDAT') break;
+      p += 12 + len;
+    }
+    return R('png', [0, 8], 'The 8-byte PNG signature. <code>0D 0A</code> and <code>1A 0A</code> are there on purpose: a tool that mangles line endings breaks the signature and you notice right away.');
+  }
+  if (is(0, [0xFF, 0xD8, 0xFF])) {
+    if (ascii(6, 4) === 'JFIF') return R('jpg', [0, 11], '<code>FF D8</code> = JPEG start-of-image, then an APP0 segment with the text <b>JFIF</b>. A .jfif file <i>is</i> a JPEG, so renaming it to .jpg is a valid conversion.');
+    if (ascii(6, 4) === 'Exif') return R('jpg', [0, 10], '<code>FF D8</code> = JPEG start-of-image, then an APP1 <b>Exif</b> segment (camera metadata: orientation, GPS, lens).');
+    return R('jpg', [0, 3], '<code>FF D8 FF</code> = JPEG start-of-image marker.');
+  }
+  if (ascii(0, 4) === 'RIFF') {
+    const t = ascii(8, 4);
+    if (t === 'WEBP') return R('webp', [0, 12], 'A <b>RIFF</b> container (a 4-byte size, then a type) of type <b>WEBP</b>. RIFF is Microsoft\'s chunk format from 1991, also used by WAV and AVI.');
+    if (t === 'WAVE') return R('wav', [0, 12], '<b>RIFF</b> container of type <b>WAVE</b>. Usually uncompressed PCM samples.');
+    if (t === 'AVI ') return R('avi', [0, 12], '<b>RIFF</b> container of type <b>AVI</b>.');
+  }
+  if (ascii(4, 4) === 'ftyp') {
+    const brand = ascii(8, 4), compat = ascii(16, 32);
+    const why = `An ISO-BMFF <b>ftyp</b> box with brand <code>${esc(brand)}</code>. MP4, MOV, M4A, HEIC and AVIF all use this same box structure. The brand says which one it is.`;
+    if (/^(heic|heix|hevc|heim|heis|hevm|hevs)$/.test(brand) || (/^(mif1|msf1)$/.test(brand) && !compat.includes('avif'))) return R('heic', [4, 8], why);
+    if (brand === 'avif' || brand === 'avis' || compat.includes('avif')) return R('avif', [4, 8], why);
+    if (brand === 'qt  ') return R('mov', [4, 8], why);
+    if (brand === 'M4A ' || brand === 'M4B ') return R('m4a', [4, 8], why);
+    if (brand.startsWith('3g')) return R('3gp', [4, 8], why);
+    return R('mp4', [4, 8], why);
+  }
+  if (is(0, [0x1A, 0x45, 0xDF, 0xA3])) {
+    const webm = ascii(0, 64).includes('webm');
+    return R(webm ? 'webm' : 'mkv', [0, 4], `<code>1A 45 DF A3</code> = an EBML header (Matroska). The DocType says <b>${webm ? 'webm' : 'matroska'}</b>. WebM is a restricted subset of MKV.`);
+  }
+  if (ascii(0, 4) === '%PDF') return R('pdf', [0, 8], `<b>%PDF-${esc(ascii(5, 3))}</b>: a PDF header with its version number.`);
+  if (ascii(0, 4) === 'GIF8') return R('gif', [0, 6], `<b>${esc(ascii(0, 6))}</b>. GIF89a added animation and transparency in 1989.`);
+  if (ascii(0, 4) === 'OggS') {
+    const opus = ascii(0, 64).includes('OpusHead');
+    return R(opus ? 'opus' : 'ogg', [0, 4], `<b>OggS</b> page header. The first packet is <b>${opus ? 'OpusHead' : 'Vorbis/other'}</b>, which tells you the codec. Ogg is a container, like MP4.`);
+  }
+  if (ascii(0, 4) === 'fLaC') return R('flac', [0, 4], '<b>fLaC</b> marker: Free Lossless Audio Codec.');
+  if (ascii(0, 3) === 'ID3') return R('mp3', [0, 3], '<b>ID3</b> tag (title/artist metadata), which sits in front of MP3 frames.');
+  if (b[0] === 0xFF && (b[1] & 0xF6) === 0xF0) return R('aac', [0, 2], 'An ADTS sync word (<code>FFF</code>): raw AAC frames with no container.');
+  if (b[0] === 0xFF && (b[1] & 0xE0) === 0xE0) return R('mp3', [0, 2], 'An MPEG audio frame sync (11 bits set).');
+  if (ascii(0, 3) === 'FLV') return R('flv', [0, 3], '<b>FLV</b> signature (Flash Video).');
+  if (is(0, [0x30, 0x26, 0xB2, 0x75])) return R('wmv', [0, 4], 'An ASF header GUID (Windows Media).');
+  if (ascii(0, 2) === 'BM') return R('bmp', [0, 2], '<b>BM</b>: Windows bitmap, usually uncompressed pixels.');
+  if (is(0, [0, 0, 1, 0])) return R('ico', [0, 4], '<code>00 00 01 00</code>: an ICONDIR header (reserved = 0, type = 1 icon).');
+  if (is(0, [0x1F, 0x8B])) return R('gz', [0, 2], '<code>1F 8B</code>: the gzip magic number. Gzip compresses one stream, so a .tar.gz is two layers: tar bundles the files, gzip compresses the bundle.');
+  if (ascii(257, 5) === 'ustar') return R('tar', [257, 5], 'TAR has no magic number at offset 0. The first 100 bytes hold a file name. Its signature <b>ustar</b> sits at offset <b>257</b>, inside the first 512-byte header.');
+  if (is(0, [0x50, 0x4B, 0x03, 0x04])) {
+    if (ascii(30, 8) === 'mimetype' && ascii(38, 20) === 'application/epub+zip') return R('epub', [0, 58], '<b>PK</b> (a ZIP local file header) whose first entry is an uncompressed file named <b>mimetype</b> containing <b>application/epub+zip</b>. The EPUB spec requires this so tools can identify the file from fixed byte offsets.');
+    const s = new TextDecoder('latin1').decode(b);
+    if (s.includes('word/')) return R('docx', [0, 4], '<b>PK</b>: a ZIP file. Inside are <code>word/document.xml</code> and other XML parts. Every .docx/.xlsx/.pptx is a ZIP of XML (Office Open XML).');
+    if (s.includes('xl/')) return R('xlsx', [0, 4], '<b>PK</b>: a ZIP of spreadsheet XML (Office Open XML).');
+    if (s.includes('ppt/')) return R('pptx', [0, 4], '<b>PK</b>: a ZIP of slide XML (Office Open XML).');
+    return R('zip', [0, 4], '<b>PK</b> = Phil Katz, the author of ZIP. <code>03 04</code> marks a local file header.');
+  }
+  // text-ish
+  const head = new TextDecoder().decode(b.subarray(0, 2048));
+  const bin = [...b.subarray(0, 512)].some(x => x === 0);
+  if (!bin) {
+    if (/<svg[\s>]/i.test(head)) return R('svg', [0, 0], 'No binary signature. This is text, and it contains an <code>&lt;svg&gt;</code> element, so it is XML drawing instructions.');
+    if (/<!doctype html|<html[\s>]/i.test(head)) return R('html', [0, 0], 'Text containing an HTML document.');
+    const e = EXT_ALIAS[extOf(name)] || extOf(name);
+    return R(e === 'md' ? 'md' : e === 'html' ? 'html' : 'txt', [0, 0], 'No magic number and no NUL bytes, so it is treated as text. For plain text, the extension is the only hint about the intended format.');
+  }
+  return R('unknown', [0, 0], 'No known signature in the first bytes.');
+}
+
+/* ---------- EXIF (JPEG APP1 → TIFF IFDs), read by hand for the privacy check ---------- */
+function readExif(u8) {
+  try {
+    if (u8[0] !== 0xFF || u8[1] !== 0xD8) return null;
+    const asc = (o, n) => String.fromCharCode(...u8.subarray(o, o + n));
+    let p = 2;
+    while (p + 4 < u8.length && u8[p] === 0xFF) {
+      const m = u8[p + 1], len = (u8[p + 2] << 8) | u8[p + 3];
+      if (m === 0xE1 && asc(p + 4, 6) === 'Exif\0\0') return parseTiff(u8, p + 10);
+      if (m === 0xDA) break;
+      p += 2 + len;
+    }
+  } catch {}
+  return null;
+}
+function parseTiff(u8, t) {
+  const le = u8[t] === 0x49, dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+  const u16 = o => dv.getUint16(t + o, le), u32 = o => dv.getUint32(t + o, le);
+  const ifd = off => { const n = u16(off), tags = {}; for (let i = 0; i < n; i++) { const e = off + 2 + i * 12; tags[u16(e)] = { count: u32(e + 4), vo: e + 8 }; } return tags; };
+  const str = tg => { if (!tg) return undefined; const off = tg.count > 4 ? u32(tg.vo) : tg.vo; return String.fromCharCode(...u8.subarray(t + off, t + off + tg.count)).replace(/\0.*$/s, '').trim() || undefined; };
+  const rat = (off, i) => u32(off + i * 8) / (u32(off + i * 8 + 4) || 1);
+  const ifd0 = ifd(u32(4)), out = { make: str(ifd0[0x10F]), model: str(ifd0[0x110]), software: str(ifd0[0x131]) };
+  if (ifd0[0x8769]) out.taken = str(ifd(u32(ifd0[0x8769].vo))[0x9003]);
+  if (ifd0[0x8825]) {
+    const g = ifd(u32(ifd0[0x8825].vo));
+    if (g[2] && g[4]) {
+      const dms = tg => { const o = u32(tg.vo); return rat(o, 0) + rat(o, 1) / 60 + rat(o, 2) / 3600; };
+      let lat = dms(g[2]), lon = dms(g[4]);
+      if (str(g[1]) === 'S') lat = -lat; if (str(g[3]) === 'W') lon = -lon;
+      if (isFinite(lat) && isFinite(lon) && (lat || lon)) out.gps = { lat: +lat.toFixed(5), lon: +lon.toFixed(5) };
+    }
+  }
+  return Object.values(out).some(v => v !== undefined) ? out : null;
+}
+
+/* ============================================================
+   2. TOOLS (menu) and which targets each input family can reach
+   ============================================================ */
+const TOOLS = [
+  ['Video & Audio', 'video', 'Video Converter', ['mp4', 'webm', 'mov', 'mkv', 'avi', 'gif', 'mp3'], 'video/*,.mkv,.flv,.wmv'],
+  ['Video & Audio', 'audio', 'Audio Converter', ['mp3', 'wav', 'ogg', 'm4a', 'flac', 'opus', 'aac'], 'audio/*,video/*'],
+  ['Video & Audio', 'mp3', 'MP3 Converter', ['mp3'], 'audio/*,video/*'],
+  ['Video & Audio', 'mp4-mp3', 'MP4 to MP3', ['mp3'], '.mp4,.m4v,video/mp4'],
+  ['Video & Audio', 'video-mp3', 'Video to MP3', ['mp3'], 'video/*'],
+  ['Video & Audio', 'mp4', 'MP4 Converter', ['mp4'], 'video/*,.gif,.mkv'],
+  ['Video & Audio', 'mov-mp4', 'MOV to MP4', ['mp4'], '.mov,video/quicktime'],
+  ['Video & Audio', 'mp3-ogg', 'MP3 to OGG', ['ogg'], '.mp3,audio/mpeg'],
+  ['Image', 'image', 'Image Converter', ['png', 'jpg', 'webp', 'ico', 'svg', 'pdf', 'gif'], 'image/*,.heic,.heif,.jfif'],
+  ['Image', 'print-a4', 'A4 Photo Print Sheet', ['pdf'], 'image/*,.heic,.heif'],
+  ['Image', 'webp-png', 'WEBP to PNG', ['png'], '.webp'],
+  ['Image', 'jfif-png', 'JFIF to PNG', ['png'], '.jfif,.jpg,.jpeg'],
+  ['Image', 'png-svg', 'PNG to SVG', ['svg'], '.png,.jpg,.jpeg,.webp'],
+  ['Image', 'heic-jpg', 'HEIC to JPG', ['jpg'], '.heic,.heif'],
+  ['Image', 'heic-png', 'HEIC to PNG', ['png'], '.heic,.heif'],
+  ['Image', 'webp-jpg', 'WEBP to JPG', ['jpg'], '.webp'],
+  ['Image', 'svg', 'SVG Converter', ['png', 'jpg', 'webp', 'pdf', 'ico'], '.svg'],
+  ['PDF & Documents', 'pdf', 'PDF Converter', ['jpg', 'png', 'docx', 'txt', 'epub', 'html'], '.pdf'],
+  ['PDF & Documents', 'document', 'Document Converter', ['pdf', 'docx', 'html', 'txt', 'md'], '.docx,.md,.txt,.html,.htm'],
+  ['PDF & Documents', 'ebook', 'Ebook Converter', ['pdf', 'epub', 'txt', 'html'], '.epub,.pdf'],
+  ['PDF & Documents', 'pdf-word', 'PDF to Word', ['docx'], '.pdf'],
+  ['PDF & Documents', 'pdf-jpg', 'PDF to JPG', ['jpg'], '.pdf'],
+  ['PDF & Documents', 'pdf-epub', 'PDF to EPUB', ['epub'], '.pdf'],
+  ['PDF & Documents', 'epub-pdf', 'EPUB to PDF', ['pdf'], '.epub'],
+  ['PDF & Documents', 'heic-pdf', 'HEIC to PDF', ['pdf'], '.heic,.heif'],
+  ['PDF & Documents', 'docx-pdf', 'DOCX to PDF', ['pdf'], '.docx'],
+  ['PDF & Documents', 'jpg-pdf', 'JPG to PDF', ['pdf'], 'image/*'],
+  ['GIF', 'video-gif', 'Video to GIF', ['gif'], 'video/*'],
+  ['GIF', 'mp4-gif', 'MP4 to GIF', ['gif'], '.mp4'],
+  ['GIF', 'webm-gif', 'WEBM to GIF', ['gif'], '.webm'],
+  ['GIF', 'apng-gif', 'APNG to GIF', ['gif'], '.png,.apng'],
+  ['GIF', 'gif-mp4', 'GIF to MP4', ['mp4'], '.gif'],
+  ['GIF', 'gif-apng', 'GIF to APNG', ['apng'], '.gif'],
+  ['GIF', 'image-gif', 'Image to GIF', ['gif'], 'image/*'],
+  ['GIF', 'mov-gif', 'MOV to GIF', ['gif'], '.mov'],
+  ['GIF', 'avi-gif', 'AVI to GIF', ['gif'], '.avi'],
+  ['Others', 'unit', 'Unit Converter'],
+  ['Others', 'time', 'Time Converter'],
+  ['Others', 'archive', 'Archive Converter', ['zip', 'tar', 'tgz'], '*'],
+].map(([group, id, label, to, accept]) => ({ group, id, label, to, accept }));
+
+/* Recipes: multi-step pipelines a human or an agent can share as a link.
+   Syntax: target[:key=value,key=value][|next step]  e.g. mp4:maxsize=10MB,width=1280|gif:fps=12 */
+const RECIPES = [
+  { id: 'r-email', label: 'Email-ready video', recipe: 'mp4:maxsize=24MB,width=1280', accept: 'video/*,.mkv,.avi', why: 'Gmail and Outlook reject attachments over about 25 MB. This solves the bitrate from the clip length so the MP4 lands just under 24 MB.' },
+  { id: 'r-discord', label: 'Discord / Slack clip', recipe: 'mp4:maxsize=9.5MB,width=1280', accept: 'video/*,.mkv,.avi', why: 'Discord\'s free upload limit is 10 MB. The bitrate is solved from the duration, with a safety margin for container overhead.' },
+  { id: 'r-gif', label: 'Clip → shareable GIF', recipe: 'gif:duration=6,width=480,fps=12', accept: 'video/*', why: 'The first 6 seconds at 480 px and 12 fps. That is where GIF size stays reasonable. The palette is built from your clip.' },
+  { id: 'r-web', label: 'Web-ready photos (no GPS)', recipe: 'webp:width=1600,quality=80', accept: 'image/*,.heic,.heif', why: '1600 px WebP at quality 80 is a strong default for websites. Re-encoding drops EXIF, so camera details and GPS location do not leak.' },
+  { id: 'r-pdf', label: 'Phone photos → one PDF', recipe: 'jpg:width=1800,quality=82|pdf:page=a4', accept: 'image/*,.heic,.heif', why: 'Two steps: normalize every photo (HEIC included) to a 1800 px JPEG, then lay them out as A4 pages in one PDF.' },
+  { id: 'r-print', label: 'Photos → A4 print sheet', recipe: 'pdf:sheet=4,fit=fill', accept: 'image/*,.heic,.heif', why: 'Four photos per A4 portrait page, each cropped to fill its space and rendered at up to 300 DPI. Change sheet to 1, 2, 6 or 9. For a live page preview use the A4 Photo Print Sheet tool.' },
+  { id: 'r-podcast', label: 'Podcast audio from video', recipe: 'mp3:bitrate=128k', accept: 'video/*,audio/*', why: 'Speech sounds fine at 128 kbps MP3. Dropping the video stream usually removes over 90% of the bytes.' },
+  { id: 'r-favicon', label: 'Logo → favicon', recipe: 'ico', accept: 'image/*,.svg', why: 'One .ico holding 16, 32, 48, 64, 128 and 256 px PNGs, so every browser and Windows surface gets a sharp icon.' },
+  { id: 'r-custom', label: 'Build your own recipe', recipe: 'mp4:duration=10|gif:width=480', accept: '', why: 'Chain any steps. Each step\'s output feeds the next. Copy the link and anyone, person or agent, can run the same pipeline on their own file.' },
+].map(r => ({ group: 'Recipes', ...r }));
+TOOLS.unshift(...RECIPES);
+const ALL_TARGETS = ['png', 'jpg', 'webp', 'ico', 'svg', 'pdf', 'gif', 'apng', 'mp4', 'webm', 'mov', 'mkv', 'avi', 'mp3', 'wav', 'ogg', 'm4a', 'flac', 'opus', 'aac', 'docx', 'txt', 'epub', 'html', 'md', 'zip', 'tar', 'tgz'];
+const ANY_TOOL = { id: 'any', to: ALL_TARGETS };
+const OPT_KEYS = () => OPTS.map(o => o.k);
+function parseRecipe(s) {
+  const steps = String(s || '').split('|').map(x => x.trim()).filter(Boolean).map((step, i) => {
+    const c = step.indexOf(':'), to = (c < 0 ? step : step.slice(0, c)).trim().toLowerCase().replace(/^jpeg$/, 'jpg').replace(/^tar\.gz$/, 'tgz');
+    if (!ALL_TARGETS.includes(to)) throw new Error(`Step ${i + 1}: unknown target "${to}". Use one of: ${ALL_TARGETS.join(', ')}`);
+    const opts = {};
+    for (const kv of (c < 0 ? '' : step.slice(c + 1)).split(',').map(x => x.trim()).filter(Boolean)) {
+      const [k, v = 'true'] = kv.split('=').map(x => x.trim());
+      if (!OPT_KEYS().includes(k)) throw new Error(`Step ${i + 1}: unknown option "${k}". Options: ${OPT_KEYS().join(', ')}`);
+      opts[k] = v === 'true' ? true : v === 'false' ? false : v;
+    }
+    return { to, opts };
+  });
+  if (!steps.length) throw new Error('Empty recipe. Example: mp4:maxsize=10MB|gif:width=480');
+  return steps;
+}
+const describeStep = s => `${s.to.toUpperCase()}${Object.keys(s.opts).length ? ` (${Object.entries(s.opts).map(([k, v]) => v === true ? k : `${k} ${v}`).join(', ')})` : ''}`;
+function defaultOpts() { const o = {}; for (const op of OPTS) o[op.k] = op.def; return o; }
+async function runRecipe(items, steps) {
+  let cur = items;
+  for (const [i, s] of steps.entries()) {
+    const fmt = cur[0].info.fmt;
+    const packing = ['zip', 'tar', 'tgz'].includes(s.to); // any files can be packed into an archive
+    if (!packing && !reachable(fmt, ANY_TOOL).includes(s.to)) throw new Error(`Step ${i + 1}: no route from ${FMT[fmt] || fmt} to ${s.to.toUpperCase()}. From ${fmt} you can reach: ${reachable(fmt, ANY_TOOL).join(', ') || 'nothing'}.`);
+    setStatus(`Step ${i + 1}/${steps.length}: ${describeStep(s)}…`);
+    const res = await convertBatch(cur, s.to, { ...defaultOpts(), ...s.opts });
+    const ok = res.filter(r => r.blob);
+    if (i === steps.length - 1 || !ok.length) return res;
+    cur = await Promise.all(ok.map(r => makeItem(new File([r.blob], r.name, { type: r.blob.type }))));
+  }
+}
+
+function reachable(fmt, tool) {
+  if (tool.id === 'archive') return ['zip', 'tar', 'tgz'];
+  const fam = FAMILY[fmt];
+  const all = {
+    image: ['png', 'jpg', 'webp', 'ico', 'svg', 'pdf', 'gif', ...(fmt === 'gif' || fmt === 'apng' ? ['mp4', 'webm', 'apng'] : [])],
+    video: ['mp4', 'webm', 'mov', 'mkv', 'avi', 'gif', 'apng', 'mp3', 'wav', 'ogg', 'm4a', 'flac', 'opus', 'aac'],
+    audio: ['mp3', 'wav', 'ogg', 'm4a', 'flac', 'opus', 'aac'],
+    pdf: ['jpg', 'png', 'docx', 'txt', 'epub', 'html'],
+    docx: ['pdf', 'html', 'txt', 'md'],
+    epub: ['pdf', 'txt', 'html'],
+    text: ['pdf', 'docx', 'html', 'txt'].filter(t => t !== fmt),
+    archive: ['zip', 'tar', 'tgz'],
+  }[fam] || [];
+  // same-format is allowed for still images (re-compress / resize), not for anything else
+  // same-format is a real job for raster images and audio/video (resize, re-compress, fit under a size)
+  return all.filter(t => tool.to.includes(t) && (t !== fmt || ['png', 'jpg', 'webp', 'mp4', 'mov', 'mkv', 'webm', 'mp3', 'm4a', 'ogg', 'opus'].includes(t)));
+}
+
+const IDEAS = {
+  media: '<b>Container ≠ codec.</b> .mp4, .mov and .mkv are boxes. H.264, HEVC and AAC are the compressed streams inside them. If the streams already fit the new box, you can <i>remux</i> (copy) in seconds instead of re-encoding.',
+  image: '<b>Every image is decoded to raw pixels first.</b> A 12-megapixel photo is 48 MB of RGBA in memory. Converting means encoding those pixels again, either lossless (PNG) or lossy (JPG/WebP).',
+  heic: '<b>HEIC is a single HEVC (H.265) video frame inside an MP4-style box.</b> Most browsers cannot decode HEVC, so a WebAssembly build of libheif does the decoding here.',
+  svg: '<b>Raster vs vector.</b> PNG stores a grid of colored pixels. SVG stores shapes. Going pixels → shapes means guessing the shapes: reduce the colors, trace region edges, then fit curves.',
+  pdf: '<b>A PDF has no paragraphs.</b> It stores glyphs at x/y coordinates. PDF → Word groups glyphs back into lines by their y position. That is why layout never comes back perfectly.',
+  docs: '<b>DOCX and EPUB are ZIP files.</b> DOCX holds XML (<code>word/document.xml</code>) and EPUB holds XHTML pages plus a manifest. The ZIP reader here is written by hand and lists every entry in the Pipeline tab.',
+  gif: '<b>GIF allows only 256 colors per frame and stores every frame as a separate image.</b> Video codecs store mostly the changes between frames. That is why a 2 MB MP4 can become a 20 MB GIF. ffmpeg builds a custom palette from your clip to get the best 256 colors.',
+  archive: '<b>ZIP compresses each file on its own, so you can open one file without reading the rest. TAR.GZ compresses everything as one stream</b>, which usually gives a better ratio but no random access. Both formats are written by hand here: the headers, CRC-32 and directory structure.',
+  print: '<b>Paper is measured in millimetres and photos in pixels. DPI connects the two.</b> A4 is 210 × 297 mm, which is 2480 × 3508 pixels at 300 dots per inch. Each photo in the preview shows the DPI it will really print at. Under about 150 it starts to look soft on paper.',
+  unit: '<b>Convert through one base unit.</b> Each unit stores one factor to the base, so n units need n factors instead of n² formulas. Temperature is the exception: it is an <i>affine</i> conversion (scale <i>and</i> offset).',
+  time: '<b>A time zone is a set of rules, not a fixed offset.</b> America/New_York is −05:00 or −04:00 depending on the date. Converting a wall-clock time means asking the IANA tz database which offset applied at that moment.',
+};
+function ideaFor(tool) {
+  if (tool.recipe !== undefined) return `<b>${esc(tool.why)}</b> Recipes chain steps, and each step's output feeds the next. The link reproduces the pipeline exactly, so you can hand it to a teammate or to an agent.`;
+  if (tool.id.startsWith('heic')) return IDEAS.heic;
+  if (tool.id === 'png-svg') return IDEAS.svg;
+  if (tool.id === 'print-a4') return IDEAS.print;
+  if (tool.id === 'unit' || tool.id === 'time' || tool.id === 'archive') return IDEAS[tool.id];
+  if (tool.group === 'GIF') return IDEAS.gif;
+  if (tool.group === 'Video & Audio') return IDEAS.media;
+  if (tool.group === 'Image') return IDEAS.image;
+  if (tool.id.startsWith('pdf') || tool.id === 'pdf') return IDEAS.pdf;
+  if (tool.id === 'jpg-pdf') return IDEAS.image;
+  return IDEAS.docs;
+}
+
+/* ============================================================
+   3. PIPELINE LOG: every converter reports what it did
+   ============================================================ */
+let pipes = [];
+class Pipe {
+  constructor(title) { this.title = title; this.steps = []; pipes.push(this); renderPipeline(); }
+  add(s) { this.steps.push(s); renderPipeline(); }
+  note(title, detail = '', html = '') { this.add({ title, detail, html }); }
+  async time(title, detail, fn) {
+    const t0 = performance.now(); setStatus(title + '…');
+    const r = await fn();
+    this.add({ title, detail, ms: performance.now() - t0 });
+    return r;
+  }
+  cmd(cmdline, flags) {
+    this.add({ title: 'The exact ffmpeg command', detail: 'You can paste this into a terminal with desktop ffmpeg and get the same result.', html: `<div class="cmd">${esc(cmdline)}</div><table class="flags">${flags.map(([f, w]) => `<tr><td>${esc(f)}</td><td>${w}</td></tr>`).join('')}</table>` });
+  }
+}
+function renderPipeline() {
+  const el = $('#hood-pipeline');
+  if (!pipes.length) { el.innerHTML = '<p class="empty">Run a conversion to see each step: what decoded the file, what encoded it, the exact command, and how long each step took.</p>'; return; }
+  el.innerHTML = pipes.map(p => `<div class="filehead">${esc(p.title)}</div>` + p.steps.map(s => `
+    <div class="step"><div class="t">${esc(s.title)}${s.ms != null ? `<span>${s.ms < 1000 ? s.ms.toFixed(0) + ' ms' : (s.ms / 1000).toFixed(2) + ' s'}</span>` : ''}</div>
+    ${s.detail ? `<div class="d">${s.detail}</div>` : ''}${s.html || ''}</div>`).join('')).join('');
+}
+
+/* ============================================================
+   4. HAND-WRITTEN BINARY FORMATS: CRC-32, ZIP, TAR, ICO
+   ============================================================ */
+const CRC_TABLE = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(u8) { let c = 0xFFFFFFFF; for (let i = 0; i < u8.length; i++) c = CRC_TABLE[(c ^ u8[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+function dosDateTime(d) {
+  return { time: (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1), date: ((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate() };
+}
+// entries: [{name, data: Uint8Array, store?: true}] -> {blob, report}
+async function zipWrite(entries) {
+  const enc = new TextEncoder(), parts = [], central = [], report = [];
+  const { time, date } = dosDateTime(new Date());
+  let offset = 0;
+  for (const e of entries) {
+    const nameB = enc.encode(e.name), crc = crc32(e.data);
+    let comp = e.data, method = 0;
+    if (!e.store && e.data.length > 0) { const c = await deflateRaw(e.data); if (c.length < e.data.length) { comp = c; method = 8; } }
+    const lh = new DataView(new ArrayBuffer(30));
+    lh.setUint32(0, 0x04034b50, true); lh.setUint16(4, 20, true); lh.setUint16(6, 0x0800, true);
+    lh.setUint16(8, method, true); lh.setUint16(10, time, true); lh.setUint16(12, date, true);
+    lh.setUint32(14, crc, true); lh.setUint32(18, comp.length, true); lh.setUint32(22, e.data.length, true);
+    lh.setUint16(26, nameB.length, true);
+    parts.push(new Uint8Array(lh.buffer), nameB, comp);
+    const ch = new DataView(new ArrayBuffer(46));
+    ch.setUint32(0, 0x02014b50, true); ch.setUint16(4, 20, true); ch.setUint16(6, 20, true); ch.setUint16(8, 0x0800, true);
+    ch.setUint16(10, method, true); ch.setUint16(12, time, true); ch.setUint16(14, date, true);
+    ch.setUint32(16, crc, true); ch.setUint32(20, comp.length, true); ch.setUint32(24, e.data.length, true);
+    ch.setUint16(28, nameB.length, true); ch.setUint32(42, offset, true);
+    central.push(new Uint8Array(ch.buffer), nameB);
+    report.push({ name: e.name, size: e.data.length, csize: comp.length, method, crc });
+    offset += 30 + nameB.length + comp.length;
+  }
+  const cdSize = central.reduce((a, b) => a + b.length, 0);
+  const end = new DataView(new ArrayBuffer(22));
+  end.setUint32(0, 0x06054b50, true); end.setUint16(8, entries.length, true); end.setUint16(10, entries.length, true);
+  end.setUint32(12, cdSize, true); end.setUint32(16, offset, true);
+  return { blob: new Blob([...parts, ...central, new Uint8Array(end.buffer)], { type: 'application/zip' }), report };
+}
+// Reads the central directory at the END of the file (that's how unzip works) -> [{name, method, size, csize, read()}]
+function zipRead(u8) {
+  const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+  let eocd = -1;
+  for (let i = u8.length - 22; i >= Math.max(0, u8.length - 65557); i--) if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+  if (eocd < 0) throw new Error('Not a ZIP: no end-of-central-directory record found');
+  const count = dv.getUint16(eocd + 10, true); let p = dv.getUint32(eocd + 16, true);
+  if (count === 0xFFFF || p === 0xFFFFFFFF) throw new Error('ZIP64 archives (over 4 GB or 65,535 files) are not supported by this hand-written reader');
+  const dec = new TextDecoder(), out = [];
+  for (let i = 0; i < count; i++) {
+    if (dv.getUint32(p, true) !== 0x02014b50) throw new Error('Corrupt central directory at byte ' + p);
+    const method = dv.getUint16(p + 10, true), csize = dv.getUint32(p + 20, true), size = dv.getUint32(p + 24, true);
+    const nlen = dv.getUint16(p + 28, true), xlen = dv.getUint16(p + 30, true), clen = dv.getUint16(p + 32, true), lho = dv.getUint32(p + 42, true);
+    const name = dec.decode(u8.subarray(p + 46, p + 46 + nlen));
+    p += 46 + nlen + xlen + clen;
+    if (name.endsWith('/')) continue;
+    const start = lho + 30 + dv.getUint16(lho + 26, true) + dv.getUint16(lho + 28, true);
+    const raw = u8.subarray(start, start + csize);
+    out.push({ name, method, size, csize, read: async () => method === 0 ? raw : method === 8 ? inflateRaw(raw) : Promise.reject(new Error(`${name}: compression method ${method} not supported`)) });
+  }
+  return out;
+}
+function zipTable(rows) {
+  const meth = m => m === 8 ? 'deflate' : m === 0 ? 'stored' : 'm' + m;
+  const shown = rows.slice(0, 14);
+  return `<table class="flags">${shown.map(r => `<tr><td>${esc(r.name.length > 34 ? '…' + r.name.slice(-33) : r.name)}</td><td>${fmtBytes(r.size)} → ${fmtBytes(r.csize)} · ${meth(r.method)}</td></tr>`).join('')}${rows.length > 14 ? `<tr><td>…</td><td>${rows.length - 14} more</td></tr>` : ''}</table>`;
+}
+// TAR: 512-byte ASCII headers, sizes in octal, data padded to 512, ends with two zero blocks
+function tarWrite(entries) {
+  const enc = new TextEncoder(), blocks = [];
+  const put = (h, off, len, str) => { const b = enc.encode(str); h.set(b.subarray(0, len), off); };
+  for (const e of entries) {
+    const h = new Uint8Array(512);
+    let name = e.name, prefix = '';
+    if (enc.encode(name).length > 100) { const cut = name.lastIndexOf('/', 154); if (cut > 0) { prefix = name.slice(0, cut); name = name.slice(cut + 1); } }
+    put(h, 0, 100, name);
+    put(h, 100, 8, '0000644\0'); put(h, 108, 8, '0000000\0'); put(h, 116, 8, '0000000\0');
+    put(h, 124, 12, e.data.length.toString(8).padStart(11, '0') + '\0');
+    put(h, 136, 12, Math.floor(Date.now() / 1000).toString(8).padStart(11, '0') + '\0');
+    put(h, 148, 8, '        '); h[156] = 0x30; // '0' = regular file
+    put(h, 257, 6, 'ustar\0'); put(h, 263, 2, '00'); put(h, 345, 155, prefix);
+    let sum = 0; for (const x of h) sum += x;
+    put(h, 148, 8, sum.toString(8).padStart(6, '0') + '\0 ');
+    blocks.push(h, e.data);
+    const pad = (512 - (e.data.length % 512)) % 512; if (pad) blocks.push(new Uint8Array(pad));
+  }
+  blocks.push(new Uint8Array(1024));
+  return new Blob(blocks);
+}
+function tarRead(u8) {
+  const dec = new TextDecoder(), str = (o, l) => dec.decode(u8.subarray(o, o + l)).replace(/\0.*$/s, '');
+  const out = []; let p = 0, longName = null;
+  while (p + 512 <= u8.length) {
+    if (u8.subarray(p, p + 512).every(x => x === 0)) break;
+    const size = parseInt(str(p + 124, 12).trim() || '0', 8), type = String.fromCharCode(u8[p + 156] || 48);
+    let name = str(p, 100); const prefix = str(p + 345, 155); if (prefix) name = prefix + '/' + name;
+    const data = u8.subarray(p + 512, p + 512 + size);
+    if (type === 'L') longName = dec.decode(data).replace(/\0.*$/s, '');
+    else if (type === '0' || type === '\0') { out.push({ name: longName || name, data }); longName = null; }
+    else longName = null; // directories, links, pax headers: skipped
+    p += 512 + Math.ceil(size / 512) * 512;
+  }
+  return out;
+}
+
+/* ============================================================
+   5. FFMPEG (WebAssembly): loaded the first time a media job runs
+   ============================================================ */
+let ffPromise = null;
+function getFF(P) {
+  if (!ffPromise) ffPromise = (async () => {
+    const { FFmpeg } = await import('./vendor/ffmpeg/index.js');
+    const ff = new FFmpeg();
+    const t0 = performance.now();
+    const coreURL = await fetchBlobURL(CDN.ffCore, 'text/javascript');
+    const wasmURL = await fetchBlobURL(CDN.ffWasm, 'application/wasm', (got, total) => { setStatus(`Downloading ffmpeg core… ${fmtBytes(got)}${total ? ' / ' + fmtBytes(total) : ''}`); if (total) setBar(got / total); });
+    setStatus('Compiling WebAssembly…');
+    await ff.load({ coreURL, wasmURL });
+    P.add({ title: 'Loaded ffmpeg.wasm (one time)', detail: 'About 31 MB of WebAssembly, compiled from the same C source as desktop ffmpeg. Your browser caches it, so the next load is fast.', ms: performance.now() - t0 });
+    return ff;
+  })().catch(e => { ffPromise = null; throw e; });
+  return ffPromise;
+}
+async function runFF(P, inputs, plan, outName) {
+  const ff = await getFF(P);
+  // writeFile transfers the buffer to ffmpeg's worker (zero-copy), which detaches it here. Send a copy so
+  // callers can reuse the bytes, e.g. a size-targeted encode that retries.
+  for (const i of inputs) await ff.writeFile(i.name, i.data.slice());
+  P.cmd('ffmpeg ' + plan.args.map(a => /[\s;\[\]]/.test(a) ? `"${a}"` : a).join(' '), plan.explain);
+  const lines = [];
+  const onLog = ({ message }) => lines.push(message);
+  const onProg = ({ progress }) => { if (progress >= 0 && progress <= 1) setBar(progress); };
+  ff.on('log', onLog); ff.on('progress', onProg);
+  let code;
+  try { code = await P.time('ffmpeg decoded and re-encoded', 'Single-threaded WebAssembly, so expect roughly 3–10× slower than native ffmpeg.', () => ff.exec(['-hide_banner', ...plan.args])); }
+  finally { ff.off('log', onLog); ff.off('progress', onProg); }
+  // what was inside: ffmpeg prints every stream it finds
+  let side = 'in'; const streams = { in: [], out: [] };
+  for (const l of lines) { if (/^Output #/.test(l.trim())) side = 'out'; const m = l.match(/Stream #\d+:\d+.*?: (Video|Audio|Subtitle): (.*)/); if (m) streams[side].push(m[1] + ': ' + m[2].replace(/\s*\(default\)/, '').slice(0, 110)); }
+  if (streams.in.length) P.note('What the container held', 'Codecs reported by ffmpeg. The container is the box; these are the streams inside it.', `<table class="flags">${streams.in.map(s => `<tr><td>in</td><td>${esc(s)}</td></tr>`).join('')}${streams.out.map(s => `<tr><td>out</td><td>${esc(s)}</td></tr>`).join('')}</table>`);
+  const cleanup = async () => { for (const n of [...inputs.map(i => i.name), outName]) { try { await ff.deleteFile(n); } catch {} } };
+  if (code !== 0) {
+    // an aborted wasm instance is not safe to reuse: drop it, the next job reloads from the HTTP cache
+    try { ff.terminate(); } catch {}
+    ffPromise = null;
+    const all = lines.join('\n');
+    const hint = /does not contain any stream|matches no streams/.test(all) ? 'The input has no stream of the kind this output needs (see "What the container held"). A silent video has no audio, so there is nothing to put in an MP3.'
+      : /Could not find tag for codec|not currently supported in container|codec not supported/i.test(all) ? 'Stream copy failed: this container cannot hold that codec. Uncheck "Stream copy" to re-encode instead. This is the remux-vs-transcode trade-off in practice.'
+      : /Invalid data found|could not find codec parameters/i.test(all) ? 'ffmpeg could not parse the input. The file may be truncated or use a codec this wasm build lacks.'
+      : /out of memory|Cannot enlarge memory|OOM/i.test(all) ? 'WebAssembly ran out of memory. Trim with Start/Duration or lower the width.' : '';
+    throw new Error((hint ? hint + '\n\n' : '') + `ffmpeg exited with code ${code}. Last log lines:\n` + lines.filter(l => !/^\s*(frame=|size=)/.test(l)).slice(-4).join('\n'));
+  }
+  const data = await ff.readFile(outName);
+  await cleanup();
+  return data;
+}
+function ffPlan(inName, outName, inFmt, target, o) {
+  const args = [], explain = [];
+  const add = (flags, why) => { args.push(...flags); explain.push([flags.join(' '), why]); };
+  if (o.start) add(['-ss', o.start], 'Seek to this time before decoding. Putting it before -i makes the seek fast.');
+  add(['-i', inName], 'The input file in ffmpeg\'s in-memory filesystem (MEMFS). Nothing touches your disk.');
+  if (o.duration) add(['-t', o.duration], 'Stop after this many seconds.');
+  const w = +o.width || 0;
+  const fromAnim = inFmt === 'gif' || inFmt === 'apng';
+  if (target === 'gif') {
+    const fps = +o.fps || 12, sw = w || 480;
+    add(['-vf', `fps=${fps},scale=${sw}:-1:flags=lanczos,split[a][b];[a]palettegen=stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=4`],
+      `A filter graph: drop to ${fps} fps, resize to ${sw}px wide, then <b>split</b> the stream in two. One copy goes to <b>palettegen</b>, which picks the best 256 colors for <i>this</i> clip. <b>paletteuse</b> maps the other copy onto those colors, with ordered dithering to hide banding.`);
+    add(['-loop', '0'], 'NETSCAPE2.0 loop extension: 0 = loop forever.');
+  } else if (target === 'apng') {
+    add(['-vf', `fps=${+o.fps || 12}${w ? `,scale=${w}:-1` : ''}`], 'Frame rate (and optional resize).');
+    add(['-plays', '0'], 'APNG loop count: 0 = forever.');
+    add(['-f', 'apng'], 'Force the animated-PNG muxer. Plain .png would write a single frame.');
+  } else if (['mp4', 'mov', 'mkv', 'webm', 'avi'].includes(target)) {
+    if (o.copy) {
+      add(['-c', 'copy'], '<b>Stream copy (remux).</b> No decoding or encoding: compressed packets move straight into the new container. It is fast and lossless, but it fails if the new container cannot hold those codecs.');
+    } else if (target === 'webm') {
+      if (w) add(['-vf', `scale=${w}:-2`], 'Resize to this width. -2 keeps the aspect ratio and makes the height even.');
+      add(['-c:v', 'libvpx', '-deadline', 'realtime', '-cpu-used', '8'], 'VP8 video (WebM\'s original codec). The realtime/cpu-used 8 settings trade size for speed, which matters in WebAssembly.');
+      if (o.vbitrate) add(['-b:v', o.vbitrate + 'k', '-maxrate', o.vbitrate + 'k', '-bufsize', o.vbitrate * 2 + 'k'], `<b>Size-targeted bitrate</b>: ${o.vbitrate} kbps. File size ≈ bitrate × duration, so this was solved backwards from your size limit.`);
+      else add(['-b:v', '1500k', '-crf', '10'], 'Target bitrate with a CRF quality floor.');
+      if (!fromAnim) add(['-c:a', 'libvorbis', '-b:a', (o.abitrate || 128) + 'k'], 'Vorbis audio.');
+    } else if (target === 'avi') {
+      if (w) add(['-vf', `scale=${w}:-2`], 'Resize to this width, keeping the aspect ratio.');
+      add(['-c:v', 'mpeg4', '-q:v', '4'], 'MPEG-4 Part 2 (the DivX/Xvid era). AVI predates modern codecs, so this choice is the most compatible.');
+      if (!fromAnim) add(['-c:a', 'libmp3lame', '-q:a', '4'], 'MP3 audio, the traditional AVI pairing.');
+    } else {
+      add(['-vf', w ? `scale=${w}:-2` : 'scale=trunc(iw/2)*2:trunc(ih/2)*2'], 'H.264 with 4:2:0 chroma needs even width and height, because color is stored at half resolution in 2×2 blocks. This rounds them down to even numbers.');
+      if (o.vbitrate) add(['-c:v', 'libx264', '-preset', 'veryfast', '-b:v', o.vbitrate + 'k', '-maxrate', o.vbitrate + 'k', '-bufsize', o.vbitrate * 2 + 'k'], `<b>H.264 at a size-targeted ${o.vbitrate} kbps.</b> File size ≈ bitrate × duration, so the bitrate was solved backwards from your size limit. maxrate/bufsize cap the peaks so the file can't overshoot.`);
+      else add(['-c:v', 'libx264', '-preset', 'ultrafast', '-crf', String(o.crf || 23)], `<b>H.264</b>, the most widely supported video codec. <b>CRF ${o.crf || 23}</b> = constant quality (lower is better; 18–28 is the usual range). <b>ultrafast</b> gives bigger files but much less CPU, which matters in wasm.`);
+      add(['-pix_fmt', 'yuv420p'], 'Pixel format that every player and phone can decode. GIF/PNG input would otherwise produce 4:4:4, which many players reject.');
+      if (!fromAnim) add(['-c:a', 'aac', '-b:a', (o.abitrate || 160) + 'k'], 'AAC audio, the standard partner of H.264 in MP4/MOV.');
+      if (target !== 'mkv') add(['-movflags', '+faststart'], 'Move the <b>moov</b> atom (the index) to the front of the file, so playback can start before the whole file downloads.');
+    }
+  } else {
+    // audio targets
+    add(['-vn'], 'Drop the video stream. Only the audio is kept.');
+    const br = o.abitrate ? o.abitrate + 'k' : o.bitrate || '192k';
+    const A = {
+      mp3: [['-c:a', 'libmp3lame', '-b:a', br], `<b>LAME</b> MP3 encoder at ${br}. A psychoacoustic model discards sounds that louder sounds mask.`],
+      ogg: [['-c:a', 'libvorbis', '-q:a', '5'], 'Vorbis in an Ogg container. Quality 5 is about 160 kbps (variable bitrate).'],
+      opus: [['-c:a', 'libopus', '-b:a', br === '320k' ? '256k' : br], 'Opus is the modern codec: better than MP3 at every bitrate, and it is what voice calls use.'],
+      m4a: [['-c:a', 'aac', '-b:a', br], 'AAC in an MP4 (M4A) container, like Apple Music files.'],
+      aac: [['-c:a', 'aac', '-b:a', br], 'AAC as a raw ADTS stream with no container.'],
+      wav: [['-c:a', 'pcm_s16le'], '<b>PCM</b> signed 16-bit little-endian. No compression: 44,100 samples/s × 2 channels × 2 bytes ≈ 10 MB per minute.'],
+      flac: [['-c:a', 'flac'], 'Lossless compression, usually 50–60% of WAV size, bit-for-bit identical when decoded.'],
+    }[target];
+    if (o.copy) add(['-c:a', 'copy'], 'Copy the audio packets unchanged (only works if the codec already matches).');
+    else add(...A);
+  }
+  add([outName], 'The output name. Its extension picks the muxer (container format).');
+  return { args, explain };
+}
+
+/* ============================================================
+   6. CONVERTERS
+   ============================================================ */
+const MIME = { png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif', apng: 'image/apng', svg: 'image/svg+xml', ico: 'image/x-icon', pdf: 'application/pdf', mp4: 'video/mp4', webm: 'video/webm', mov: 'video/quicktime', mkv: 'video/x-matroska', avi: 'video/x-msvideo', mp3: 'audio/mpeg', wav: 'audio/wav', ogg: 'audio/ogg', opus: 'audio/ogg', m4a: 'audio/mp4', aac: 'audio/aac', flac: 'audio/flac', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', epub: 'application/epub+zip', txt: 'text/plain', md: 'text/markdown', html: 'text/html', zip: 'application/zip', tar: 'application/x-tar', tgz: 'application/gzip' };
+const OUT_EXT = { apng: 'png', tgz: 'tar.gz' };
+const outName = (name, t) => baseOf(name) + '.' + (OUT_EXT[t] || t);
+const canvasBlob = (c, type, q) => new Promise((res, rej) => c.toBlob(b => b ? res(b) : rej(new Error('Encoding failed: this browser cannot encode ' + type)), type, q));
+
+async function toCanvas(item, P, o, { bg, maxW } = {}) {
+  const { file, info } = item;
+  let src = file;
+  if (info.fmt === 'heic') {
+    await P.time('Loaded the HEIC decoder', 'heic2any = libheif compiled to WebAssembly. Safari can decode HEVC natively; Chrome and Firefox cannot.', () => loadScript('heic2any'));
+    src = await P.time('Decoded HEIC', 'Decoded the HEVC intra frame (the same codec as 4K video, used on one still image) into pixels.', async () => { const r = await window.heic2any({ blob: file, toType: 'image/png' }); return Array.isArray(r) ? r[0] : r; });
+  }
+  let drawable, w0, h0;
+  if (info.fmt === 'svg') {
+    const doc = new DOMParser().parseFromString(await file.text(), 'image/svg+xml');
+    const root = doc.documentElement, vb = (root.getAttribute('viewBox') || '').split(/[\s,]+/).map(Number);
+    w0 = parseFloat(root.getAttribute('width')) || vb[2] || 1024; h0 = parseFloat(root.getAttribute('height')) || vb[3] || w0;
+    const scale = (maxW || 1024) / w0; const W = Math.round(w0 * scale), H = Math.round(h0 * scale);
+    if (!root.getAttribute('viewBox')) root.setAttribute('viewBox', `0 0 ${w0} ${h0}`);
+    root.setAttribute('width', W); root.setAttribute('height', H);
+    const img = new Image(); img.src = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(doc)], { type: 'image/svg+xml' }));
+    await P.time('Rasterized the SVG', `SVG has no pixels, only drawing instructions. The browser drew it at ${W}×${H}. Set Max width to choose the resolution.`, () => img.decode());
+    drawable = img; w0 = W; h0 = H;
+  } else {
+    drawable = await P.time('Decoded to pixels', `createImageBitmap() decompressed the ${FMT[info.fmt] || 'image'} into raw RGBA pixels. It uses the browser's own decoder, the one used for &lt;img&gt;.`, () => createImageBitmap(src));
+    w0 = drawable.width; h0 = drawable.height;
+  }
+  const k = maxW && w0 > maxW ? maxW / w0 : 1;
+  const c = document.createElement('canvas'); c.width = Math.round(w0 * k); c.height = Math.round(h0 * k);
+  const ctx = c.getContext('2d');
+  if (bg) { ctx.fillStyle = bg; ctx.fillRect(0, 0, c.width, c.height); }
+  ctx.drawImage(drawable, 0, 0, c.width, c.height);
+  P.note(`${c.width}×${c.height} pixels in memory`, `${c.width}×${c.height}×4 bytes (red, green, blue, alpha) = <b>${fmtBytes(c.width * c.height * 4)}</b> uncompressed, compared with ${fmtBytes(file.size)} on disk. That difference is what the compression was saving.`);
+  return c;
+}
+
+async function convImage(item, target, o, P) {
+  if (target === 'svg') {
+    const c = await toCanvas(item, P, o, { maxW: +o.width || 800 });
+    await loadScript('tracer');
+    const svg = await P.time('Traced pixels into paths', `ImageTracer reduced the image to ${o.colors || 16} colors, found the outline of each color region, and fit straight lines and quadratic curves to those edges.`, async () => {
+      await sleep(10);
+      return window.ImageTracer.imagedataToSVG(c.getContext('2d').getImageData(0, 0, c.width, c.height), { numberofcolors: +o.colors || 16, pathomit: 8, ltres: 1, qtres: 1, roundcoords: 1, viewbox: true, blurradius: 0 });
+    });
+    P.note(`${(svg.match(/<path/g) || []).length} vector paths`, 'Each path is one region of a single color. More colors means more, smaller regions and a bigger file.');
+    return [{ name: outName(item.file.name, 'svg'), blob: new Blob([svg], { type: MIME.svg }) }];
+  }
+  if (target === 'ico') {
+    const c = await toCanvas(item, P, o, { maxW: 512 });
+    const sizes = [16, 32, 48, 64, 128, 256], pngs = [];
+    for (const s of sizes) {
+      const t = document.createElement('canvas'); t.width = t.height = s;
+      const k = Math.min(s / c.width, s / c.height), w = c.width * k, h = c.height * k;
+      const ctx = t.getContext('2d'); ctx.imageSmoothingQuality = 'high'; ctx.drawImage(c, (s - w) / 2, (s - h) / 2, w, h);
+      pngs.push(new Uint8Array(await (await canvasBlob(t, 'image/png')).arrayBuffer()));
+    }
+    const head = new Uint8Array(6 + 16 * sizes.length), dv = new DataView(head.buffer);
+    dv.setUint16(2, 1, true); dv.setUint16(4, sizes.length, true);
+    let off = head.length;
+    sizes.forEach((s, i) => { const b = 6 + 16 * i; head[b] = head[b + 1] = s >= 256 ? 0 : s; dv.setUint16(b + 4, 1, true); dv.setUint16(b + 6, 32, true); dv.setUint32(b + 8, pngs[i].length, true); dv.setUint32(b + 12, off, true); off += pngs[i].length; });
+    P.note('Wrote the ICO header by hand', `ICONDIR (6 bytes: reserved, type = 1, count = ${sizes.length}), then a 16-byte entry per size: width, height (0 means 256), planes, bits per pixel, byte length, offset. The images are embedded PNGs, which Windows has accepted since Vista.`, `<div class="hex">${hexdump(head, [0, 6], 2)}</div>`);
+    return [{ name: outName(item.file.name, 'ico'), blob: new Blob([head, ...pngs], { type: MIME.ico }) }];
+  }
+  const mime = MIME[target];
+  const c = await toCanvas(item, P, o, { bg: target === 'jpg' ? '#ffffff' : null, maxW: +o.width || 0 });
+  if (target === 'jpg' && item.info.fmt !== 'jpg') P.note('Filled transparency with white', 'JPEG has no alpha channel. Transparent pixels would otherwise turn black.');
+  const q = (+o.quality || 90) / 100;
+  const maxBytes = parseSize(o.maxsize);
+  if (maxBytes) return [{ name: outName(item.file.name, target), blob: await fitImage(c, target, maxBytes, P) }];
+  const blob = await P.time(`Encoded ${target.toUpperCase()}`, target === 'png' ? 'PNG = filter each row (store differences from neighbors) + DEFLATE. Lossless, so every pixel is exact.' : `${target === 'jpg' ? 'JPEG: convert to YCbCr, split into 8×8 blocks, apply a DCT, then quantize away high frequencies' : 'WebP (VP8 intra-frame): predict each block from its neighbors, then quantize the difference'} at quality ${Math.round(q * 100)}.`, () => canvasBlob(c, mime, q));
+  return [{ name: outName(item.file.name, target), blob }];
+}
+
+// Binary-search quality (lossy) and step down the scale until the image fits the byte budget.
+async function fitImage(src, target, maxBytes, P) {
+  const mime = MIME[target], lossy = target !== 'png';
+  let c = src, tries = 0;
+  for (let scale = 1; scale > 0.05; scale *= 0.8) {
+    if (scale < 1) { c = document.createElement('canvas'); c.width = Math.max(1, Math.round(src.width * scale)); c.height = Math.max(1, Math.round(src.height * scale)); const x = c.getContext('2d'); if (target === 'jpg') { x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); } x.drawImage(src, 0, 0, c.width, c.height); }
+    if (!lossy) { const b = await canvasBlob(c, mime); tries++; if (b.size <= maxBytes) { P.note(`Fits at ${c.width}×${c.height}: ${fmtBytes(b.size)}`, `PNG is lossless, so the only lever is fewer pixels. ${tries} encodes.`); return b; } continue; }
+    let lo = 0.35, hi = 0.95, best = null;
+    for (let i = 0; i < 7; i++) {
+      const q = (lo + hi) / 2, b = await canvasBlob(c, mime, q); tries++;
+      if (b.size <= maxBytes) { best = { b, q }; lo = q; } else hi = q;
+    }
+    if (best) { P.note(`Fits: quality ${Math.round(best.q * 100)} at ${c.width}×${c.height} → ${fmtBytes(best.b.size)}`, `Binary search on quality: each encode halves the range, so 7 tries narrow it to about 0.5%. ${scale < 1 ? 'Quality alone was not enough, so the image was also scaled down. ' : ''}${tries} encodes in total.`); return best.b; }
+  }
+  throw new Error(`Could not fit under ${fmtBytes(maxBytes)}.`);
+}
+
+/* Photo print sheet: N photos per A4/Letter page, sized in millimetres and rendered at up to 300 DPI. */
+const PAPER = { a4: [210, 297, 'A4'], letter: [215.9, 279.4, 'US Letter'] };
+function sheetGeom(o) {
+  const n = [1, 2, 4, 6, 9].includes(+o.sheet) ? +o.sheet : 1;
+  let [pw, ph, paper] = PAPER[o.paper] || PAPER.a4;
+  const land = o.orient === 'landscape'; if (land) [pw, ph] = [ph, pw];
+  let [cols, rows] = { 1: [1, 1], 2: [1, 2], 4: [2, 2], 6: [2, 3], 9: [3, 3] }[n]; if (land) [cols, rows] = [rows, cols];
+  const m = o.margin === '' || o.margin == null || !isFinite(+o.margin) ? 10 : Math.max(0, Math.min(40, +o.margin)), gap = n > 1 ? 4 : 0;
+  return { n, pw, ph, paper, land, cols, rows, m, gap, cw: (pw - 2 * m - gap * (cols - 1)) / cols, ch: (ph - 2 * m - gap * (rows - 1)) / rows };
+}
+// Where one photo of iw×ih pixels lands inside a cell. k is millimetres per source pixel, so 25.4 / k is the print DPI.
+function sheetPlace(iw, ih, g, o) {
+  const rot = (o.rotate === true || o.rotate === 'true') && iw !== ih && (iw > ih) !== (g.cw > g.ch);
+  const [w0, h0] = rot ? [ih, iw] : [iw, ih];
+  const k = o.fit === 'fill' ? Math.max(g.cw / w0, g.ch / h0) : Math.min(g.cw / w0, g.ch / h0);
+  return { rot, k, w: Math.min(g.cw, w0 * k), h: Math.min(g.ch, h0 * k), dpi: 25.4 / k };
+}
+async function photoSheet(items, o, P) {
+  await P.time('Loaded jsPDF', '', () => loadScript('jspdf'));
+  const { jsPDF } = window.jspdf, g = sheetGeom(o), fmt = [g.pw, g.ph], orient = g.land ? 'l' : 'p';
+  const doc = new jsPDF({ unit: 'mm', format: fmt, orientation: orient });
+  P.note(`${g.paper} ${g.land ? 'landscape' : 'portrait'}: ${g.pw} × ${g.ph} mm`, `${g.n} photo${g.n > 1 ? 's' : ''} per page in a ${g.cols} × ${g.rows} grid. With a ${g.m} mm margin${g.gap ? ' and a ' + g.gap + ' mm gap' : ''}, each photo gets up to <b>${g.cw.toFixed(0)} × ${g.ch.toFixed(0)} mm</b>.`);
+  let soft = 0;
+  for (const [i, it] of items.entries()) {
+    if (i && i % g.n === 0) doc.addPage(fmt, orient);
+    const c = await toCanvas(it, new Pipe(it.file.name + ' → sheet'), o, { bg: '#ffffff', maxW: 0 });
+    const p = sheetPlace(c.width, c.height, g, o), slot = i % g.n;
+    // Never invent pixels: render at 300 DPI, or at the photo's own resolution when it has fewer.
+    const s = Math.min(1, (300 / 25.4) * p.k), t = document.createElement('canvas');
+    t.width = Math.max(1, Math.round(p.w / p.k * s)); t.height = Math.max(1, Math.round(p.h / p.k * s));
+    const x = t.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, t.width, t.height); x.imageSmoothingQuality = 'high';
+    x.translate(t.width / 2, t.height / 2); if (p.rot) x.rotate(Math.PI / 2); x.scale(s, s); x.drawImage(c, -c.width / 2, -c.height / 2);
+    doc.addImage(t.toDataURL('image/jpeg', 0.92), 'JPEG', g.m + (slot % g.cols) * (g.cw + g.gap) + (g.cw - p.w) / 2, g.m + Math.floor(slot / g.cols) * (g.ch + g.gap) + (g.ch - p.h) / 2, p.w, p.h);
+    if (p.dpi < 150) soft++;
+    P.note(`${esc(it.file.name)}: ${p.w.toFixed(0)} × ${p.h.toFixed(0)} mm at ${Math.round(p.dpi)} DPI`, `${c.width} × ${c.height} px spread over ${(p.w / 25.4).toFixed(1)} × ${(p.h / 25.4).toFixed(1)} inches${p.rot ? ', turned 90° to fit' : ''}${o.fit === 'fill' ? ', edges cropped to fill the space' : ''}. ${p.dpi >= 300 ? 'More than the printer can use, so it was scaled down to 300 DPI.' : p.dpi >= 150 ? 'Enough for a clean print.' : 'Under 150 DPI: this will look soft. Use more photos per page or a larger original.'}`);
+  }
+  const pages = Math.ceil(items.length / g.n);
+  P.note(`Wrote ${pages} page${pages > 1 ? 's' : ''}`, `${soft ? soft + ' photo(s) are below 150 DPI. ' : ''}When you print, choose <b>Actual size (100%)</b>, not "Fit to page", or the printer rescales the millimetres set here. Pick a photo or best quality paper setting for color.`);
+  return [{ name: `photo-sheet-${(o.paper || 'a4') === 'letter' ? 'letter' : 'a4'}.pdf`, blob: doc.output('blob') }];
+}
+
+async function imagesToPdf(items, o, P) {
+  if (o.sheet) return photoSheet(items, o, P);
+  await P.time('Loaded jsPDF', '', () => loadScript('jspdf'));
+  const { jsPDF } = window.jspdf; let doc;
+  for (const it of items) {
+    const sub = new Pipe(it.file.name + ' → page');
+    const c = await toCanvas(it, sub, o, { bg: '#ffffff', maxW: +o.width || 2400 });
+    let pw = c.width * 0.75, ph = c.height * 0.75, x = 0, y = 0, w = pw, h = ph;
+    if (o.page === 'a4') { const A = c.width > c.height ? [841.89, 595.28] : [595.28, 841.89], m = 28, k = Math.min((A[0] - 2 * m) / pw, (A[1] - 2 * m) / ph); w = pw * k; h = ph * k; x = (A[0] - w) / 2; y = (A[1] - h) / 2; [pw, ph] = A; }
+    const orient = pw > ph ? 'l' : 'p';
+    if (!doc) doc = new jsPDF({ unit: 'pt', format: [pw, ph], orientation: orient }); else doc.addPage([pw, ph], orient);
+    doc.addImage(c.toDataURL('image/jpeg', 0.9), 'JPEG', x, y, w, h);
+  }
+  P.note(`Wrote ${items.length} page${items.length > 1 ? 's' : ''}`, 'Each image is embedded as a JPEG stream (DCTDecode). Page sizes are in points: 1 pt = 1/72 inch, so 1 px at 96 DPI = 0.75 pt.');
+  return [{ name: (items.length > 1 ? 'images' : baseOf(items[0].file.name)) + '.pdf', blob: doc.output('blob') }];
+}
+
+async function imagesToGif(items, o, P) {
+  // normalize every frame to the first frame's size, then let ffmpeg build the palette
+  const frames = []; let W, H;
+  for (const [i, it] of items.entries()) {
+    const c = await toCanvas(it, P, o, { maxW: +o.width || 640 });
+    if (!W) { W = c.width & ~1; H = c.height & ~1; }
+    const f = document.createElement('canvas'); f.width = W; f.height = H;
+    const ctx = f.getContext('2d'), k = Math.min(W / c.width, H / c.height);
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H); ctx.drawImage(c, (W - c.width * k) / 2, (H - c.height * k) / 2, c.width * k, c.height * k);
+    frames.push({ name: `f${String(i).padStart(3, '0')}.png`, data: new Uint8Array(await (await canvasBlob(f, 'image/png')).arrayBuffer()) });
+  }
+  const delay = +o.delay || 0.5;
+  const plan = { args: ['-framerate', String(1 / delay), '-i', 'f%03d.png', '-vf', 'split[a][b];[a]palettegen[p];[b][p]paletteuse', '-loop', '0', 'out.gif'], explain: [
+    ['-framerate ' + (1 / delay).toFixed(3), `Show each image for ${delay}s (frames per second = 1 / delay).`],
+    ['-i f%03d.png', 'An image sequence pattern: f000.png, f001.png, … Every frame was resized to the first image\'s size, because a GIF has one canvas size.'],
+    ['-vf split…palettegen…paletteuse', 'Build one 256-color palette from all frames, then map each frame onto it.'],
+    ['-loop 0', 'Loop forever.'], ['out.gif', 'Output.']] };
+  const data = await runFF(P, frames, plan, 'out.gif');
+  return [{ name: (items.length > 1 ? 'animation' : baseOf(items[0].file.name)) + '.gif', blob: new Blob([data], { type: MIME.gif }) }];
+}
+
+async function convMedia(item, target, o, P) {
+  const inName = 'in.' + (item.info.fmt === 'unknown' ? extOf(item.file.name) || 'bin' : item.info.fmt === 'apng' ? 'png' : item.info.fmt);
+  const out = 'out.' + (target === 'apng' ? 'apng' : target);
+  if (item.file.size > 400 * 1048576) P.note('Large file warning', 'WebAssembly memory is limited (about 2 GB here), and ffmpeg holds both input and output in memory. Trim with Start/Duration if this fails.');
+  const data = await P.time('Read the file into memory', `Copied ${fmtBytes(item.file.size)} into ffmpeg's virtual filesystem.`, async () => new Uint8Array(await item.file.arrayBuffer()));
+  const maxBytes = parseSize(o.maxsize);
+  const sizable = ['mp4', 'mov', 'mkv', 'webm', 'mp3', 'm4a', 'aac', 'opus', 'ogg'].includes(target) && !o.copy;
+  if (!maxBytes || !sizable) {
+    const res = await runFF(P, [{ name: inName, data }], ffPlan(inName, out, item.info.fmt, target, o), out);
+    return [{ name: outName(item.file.name, target), blob: new Blob([res], { type: MIME[target] }) }];
+  }
+  // Fit under a size: size (bits) = bitrate × seconds, so solve for bitrate.
+  const full = await ffDuration(P, inName, data);
+  if (!full) throw new Error('Could not read the duration, so the bitrate for a size limit cannot be computed. Try without "Fit under".');
+  const secs = Math.max(0.1, Math.min(full - (+o.start || 0), +o.duration || Infinity));
+  const audioOnly = ['mp3', 'm4a', 'aac', 'opus', 'ogg'].includes(target);
+  let factor = 0.94, res;
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    const totalKbps = Math.floor(maxBytes * 8 * factor / secs / 1000);
+    const o2 = { ...o };
+    if (audioOnly) o2.abitrate = Math.max(32, Math.min(320, totalKbps));
+    else { o2.abitrate = totalKbps > 1200 ? 128 : totalKbps > 400 ? 96 : 64; o2.vbitrate = Math.max(50, totalKbps - o2.abitrate); }
+    P.note(`Size budget, attempt ${attempt}`, `${fmtBytes(maxBytes)} × 8 bits × ${factor} safety ÷ ${secs.toFixed(1)} s = <b>${totalKbps} kbps</b> total${audioOnly ? '' : ` → ${o2.vbitrate} kbps video + ${o2.abitrate} kbps audio`}. Container overhead (headers, index) is why we aim a few percent low.${!audioOnly && o2.vbitrate < 300 ? ' That is a low video bitrate: lower the width to keep it sharp.' : ''}`);
+    res = await runFF(P, [{ name: inName, data }], ffPlan(inName, out, item.info.fmt, target, o2), out);
+    if (res.length <= maxBytes) { P.note(`Fits: ${fmtBytes(res.length)} ≤ ${fmtBytes(maxBytes)}`); break; }
+    P.note(`Overshot: ${fmtBytes(res.length)}`, 'Encoders hit an average bitrate, not an exact one. Trying again with a smaller budget.');
+    factor *= (maxBytes / res.length) * 0.95;
+  }
+  if (res.length > maxBytes) throw new Error(`Could not get under ${fmtBytes(maxBytes)} (best: ${fmtBytes(res.length)}). Lower the width or trim the clip.`);
+  return [{ name: outName(item.file.name, target), blob: new Blob([res], { type: MIME[target] }) }];
+}
+// "10MB", "500 KB", "1.5gb" -> bytes (binary units: 1 MB = 1,048,576 bytes, the stricter reading)
+function parseSize(s) {
+  const m = String(s || '').trim().match(/^([\d.]+)\s*(b|kb|kib|k|mb|mib|m|gb|gib|g)?$/i);
+  if (!m) return 0;
+  const u = (m[2] || 'mb').toLowerCase()[0];
+  return Math.floor(+m[1] * ({ b: 1, k: 1024, m: 1048576, g: 1073741824 }[u]));
+}
+async function ffDuration(P, name, data) {
+  const ff = await getFF(P);
+  await ff.writeFile(name, data.slice());
+  const lines = []; const onLog = ({ message }) => lines.push(message);
+  ff.on('log', onLog);
+  try { await ff.exec(['-hide_banner', '-i', name]); } catch {} finally { ff.off('log', onLog); try { await ff.deleteFile(name); } catch {} }
+  const m = lines.join('\n').match(/Duration: (\d+):(\d+):([\d.]+)/);
+  const secs = m ? +m[1] * 3600 + +m[2] * 60 + +m[3] : 0;
+  if (secs) P.note(`Duration: ${secs.toFixed(2)} s`, 'Read from the container header with <code>ffmpeg -i</code>. No decoding was needed.');
+  return secs;
+}
+
+/* ---------- PDF ---------- */
+async function openPdf(item, P) {
+  await P.time('Loaded pdf.js', 'Mozilla\'s PDF engine, the one built into Firefox.', () => loadScript('pdfjs'));
+  window.pdfjsLib.GlobalWorkerOptions.workerSrc = CDN.pdfjsWorker;
+  const doc = await P.time('Parsed the PDF', 'Read the xref table (byte offsets of every object), then the page tree.', async () => window.pdfjsLib.getDocument({ data: new Uint8Array(await item.file.arrayBuffer()) }).promise);
+  P.note(`${doc.numPages} page${doc.numPages > 1 ? 's' : ''}`);
+  return doc;
+}
+function pageList(spec, n) {
+  if (!spec || !spec.trim()) return Array.from({ length: n }, (_, i) => i + 1);
+  const s = new Set();
+  for (const part of spec.split(',')) { const [a, b] = part.split('-').map(x => parseInt(x)); if (!a) continue; for (let i = a; i <= Math.min(b || a, n); i++) s.add(i); }
+  return [...s].sort((x, y) => x - y);
+}
+async function pdfToImages(item, target, o, P) {
+  const doc = await openPdf(item, P), dpi = +o.dpi || 150, out = [];
+  const pages = pageList(o.pages, doc.numPages);
+  const t0 = performance.now();
+  for (const n of pages) {
+    setStatus(`Rendering page ${n}/${doc.numPages}…`); setBar(pages.indexOf(n) / pages.length);
+    const page = await doc.getPage(n), vp = page.getViewport({ scale: dpi / 72 });
+    const c = document.createElement('canvas'); c.width = Math.floor(vp.width); c.height = Math.floor(vp.height);
+    const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+    await page.render({ canvasContext: ctx, viewport: vp }).promise;
+    out.push({ name: `${baseOf(item.file.name)}-p${n}.${target}`, blob: await canvasBlob(c, MIME[target], 0.9) });
+  }
+  P.add({ title: `Rendered ${pages.length} page${pages.length > 1 ? 's' : ''} at ${dpi} DPI`, detail: `PDF units are points (1/72 inch), so ${dpi} DPI = scale ${(dpi / 72).toFixed(2)}. pdf.js ran each page's drawing operators (paths, glyphs, images) onto a canvas.`, ms: performance.now() - t0 });
+  return out;
+}
+// Rebuild lines and paragraphs from positioned glyph runs
+async function pdfText(item, o, P) {
+  const doc = await openPdf(item, P), pages = [];
+  let runs = 0;
+  const t0 = performance.now();
+  for (const n of pageList(o.pages, doc.numPages)) {
+    const tc = await (await doc.getPage(n)).getTextContent();
+    const items = tc.items.filter(i => i.str !== undefined); runs += items.length;
+    items.sort((a, b) => (b.transform[5] - a.transform[5]) || (a.transform[4] - b.transform[4]));
+    const lines = []; let cur = null;
+    for (const it of items) {
+      const y = it.transform[5], x = it.transform[4], h = Math.abs(it.transform[3]) || it.height || 10;
+      if (!cur || Math.abs(cur.y - y) > h * 0.5) { cur = { y, h, x, end: x + it.width, text: it.str }; lines.push(cur); }
+      else { cur.text += (x - cur.end > h * 0.15 && !cur.text.endsWith(' ') && !it.str.startsWith(' ') ? ' ' : '') + it.str; cur.end = x + it.width; }
+    }
+    const paras = []; let buf = '', prev = null;
+    for (const l of lines) {
+      const t = l.text.trim(); if (!t) continue;
+      if (prev && (prev.y - l.y) > prev.h * 1.7) { paras.push(buf); buf = ''; }
+      buf = buf ? (buf.endsWith('-') ? buf.slice(0, -1) + t : buf + ' ' + t) : t; prev = l;
+    }
+    if (buf) paras.push(buf);
+    pages.push(paras);
+  }
+  P.add({ title: `Rebuilt text from ${runs} glyph runs`, detail: 'Sorted the runs top to bottom, then left to right. Runs within half a line-height of each other form one line. A vertical gap over 1.7 lines starts a new paragraph, and a hyphen at the end of a line is joined to the next word.', ms: performance.now() - t0 });
+  if (!runs) throw new Error('This PDF has no text layer. Its pages are images (a scan), so getting text out would need OCR.');
+  return pages;
+}
+async function pdfToDocs(item, target, o, P) {
+  const pages = await pdfText(item, o, P), name = baseOf(item.file.name);
+  if (target === 'txt') return [{ name: name + '.txt', blob: new Blob([pages.map(p => p.join('\n\n')).join('\n\n\f\n\n')], { type: MIME.txt }) }];
+  if (target === 'html') return [{ name: name + '.html', blob: new Blob([htmlPage(name, pages.map((p, i) => `<h2>Page ${i + 1}</h2>` + p.map(t => `<p>${esc(t)}</p>`).join('')).join(''))], { type: MIME.html }) }];
+  if (target === 'docx') {
+    await P.time('Loaded docx.js', '', () => loadScript('docx'));
+    const D = window.docx;
+    const doc = new D.Document({ sections: pages.map(p => ({ children: p.map(t => new D.Paragraph({ children: [new D.TextRun(t)], spacing: { after: 160 } })) })) });
+    const blob = await P.time('Wrote DOCX', 'docx.js generated word/document.xml with one &lt;w:p&gt; paragraph per rebuilt paragraph and one section per page, then zipped it with the other required parts.', () => D.Packer.toBlob(doc));
+    return [{ name: name + '.docx', blob }];
+  }
+  if (target === 'epub') return [{ name: name + '.epub', blob: await makeEpub(name, pages.map((p, i) => ({ title: 'Page ' + (i + 1), html: p.map(t => `<p>${esc(t)}</p>`).join('\n') })), P) }];
+}
+
+/* ---------- EPUB (hand-built on the ZIP writer) ---------- */
+const xesc = s => esc(s);
+async function makeEpub(title, chapters, P) {
+  const enc = new TextEncoder(), id = 'urn:uuid:' + crypto.randomUUID(), mod = new Date().toISOString().replace(/\.\d+Z$/, 'Z');
+  const files = [
+    { name: 'mimetype', data: enc.encode('application/epub+zip'), store: true },
+    { name: 'META-INF/container.xml', data: enc.encode(`<?xml version="1.0"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>`) },
+    { name: 'OEBPS/content.opf', data: enc.encode(`<?xml version="1.0" encoding="utf-8"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="id"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="id">${id}</dc:identifier><dc:title>${xesc(title)}</dc:title><dc:language>en</dc:language><meta property="dcterms:modified">${mod}</meta></metadata><manifest><item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>${chapters.map((_, i) => `<item id="c${i}" href="c${i}.xhtml" media-type="application/xhtml+xml"/>`).join('')}</manifest><spine>${chapters.map((_, i) => `<itemref idref="c${i}"/>`).join('')}</spine></package>`) },
+    { name: 'OEBPS/nav.xhtml', data: enc.encode(xhtml('Contents', `<nav epub:type="toc" xmlns:epub="http://www.idpf.org/2007/ops"><h1>Contents</h1><ol>${chapters.map((c, i) => `<li><a href="c${i}.xhtml">${xesc(c.title)}</a></li>`).join('')}</ol></nav>`)) },
+    ...chapters.map((c, i) => ({ name: `OEBPS/c${i}.xhtml`, data: enc.encode(xhtml(c.title, `<h2>${xesc(c.title)}</h2>\n${c.html}`)) })),
+  ];
+  const { blob, report } = await zipWrite(files);
+  P.note('Packaged the EPUB with the hand-written ZIP writer', 'Rules that matter: <b>mimetype</b> must be the first entry and stored uncompressed, so readers can sniff it at byte 38. <b>container.xml</b> points to the OPF manifest, and the <b>spine</b> sets reading order.', zipTable(report));
+  return blob;
+}
+const xhtml = (t, body) => `<?xml version="1.0" encoding="utf-8"?><!DOCTYPE html><html xmlns="http://www.w3.org/1999/xhtml"><head><meta charset="utf-8"/><title>${xesc(t)}</title></head><body>${body}</body></html>`;
+async function readEpub(item, P) {
+  const u8 = new Uint8Array(await item.file.arrayBuffer());
+  const entries = zipRead(u8), map = new Map(entries.map(e => [e.name, e]));
+  P.note(`Opened the EPUB: a ZIP with ${entries.length} entries`, 'Read the central directory at the end of the file, the same way unzip does.', zipTable(entries));
+  const txt = async n => { const e = map.get(n); if (!e) throw new Error('Missing ' + n + ' in EPUB'); return new TextDecoder().decode(await e.read()); };
+  const xml = s => new DOMParser().parseFromString(s, 'application/xml');
+  const opfPath = xml(await txt('META-INF/container.xml')).querySelector('rootfile').getAttribute('full-path');
+  const dir = opfPath.includes('/') ? opfPath.slice(0, opfPath.lastIndexOf('/') + 1) : '';
+  const opf = xml(await txt(opfPath));
+  const title = opf.getElementsByTagNameNS('*', 'title')[0]?.textContent || baseOf(item.file.name);
+  const manifest = new Map([...opf.getElementsByTagNameNS('*', 'item')].map(i => [i.getAttribute('id'), { href: i.getAttribute('href'), type: i.getAttribute('media-type') }]));
+  const spine = [...opf.getElementsByTagNameNS('*', 'itemref')].map(r => manifest.get(r.getAttribute('idref'))).filter(Boolean);
+  const resolve = (base, rel) => decodeURIComponent(new URL(rel, 'http://x/' + base).pathname.slice(1));
+  let html = '';
+  for (const it of spine) {
+    const path = resolve(dir, it.href), docDir = path.slice(0, path.lastIndexOf('/') + 1);
+    const d = new DOMParser().parseFromString(await txt(path), 'text/html');
+    for (const img of d.querySelectorAll('img, image')) {
+      const attr = img.hasAttribute('src') ? 'src' : 'href', src = img.getAttribute(attr) || img.getAttribute('xlink:href');
+      const e = src && map.get(resolve(docDir, src));
+      if (e) { const b = await e.read(); img.setAttribute(attr, URL.createObjectURL(new Blob([b]))); }
+    }
+    html += `<section>${d.body.innerHTML}</section>`;
+  }
+  P.note(`Followed the spine: ${spine.length} chapter files`, `container.xml → <code>${esc(opfPath)}</code> → manifest + spine (reading order). Images were resolved from inside the ZIP.`);
+  return { title, html };
+}
+
+/* ---------- HTML → PDF (two engines, deliberately) ---------- */
+const htmlPage = (title, body) => `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(title)}</title><style>body{font:12pt/1.5 Georgia,serif;max-width:46em;margin:2em auto;padding:0 1em;color:#111}img{max-width:100%}pre{white-space:pre-wrap}table{border-collapse:collapse}td,th{border:1px solid #ccc;padding:4px}</style></head><body>${body}</body></html>`;
+async function htmlToPdf(title, html, o, P) {
+  if (o.engine === 'print') {
+    const f = document.createElement('iframe'); f.style.cssText = 'position:fixed;width:0;height:0;border:0;right:0;bottom:0';
+    document.body.appendChild(f);
+    f.srcdoc = htmlPage(title, html);
+    await new Promise(r => f.onload = r); await sleep(300);
+    f.contentWindow.print();
+    setTimeout(() => f.remove(), 60000);
+    P.note('Opened the browser print dialog', 'Choose <b>Save as PDF</b>. The browser\'s own layout engine writes real text, so it stays selectable and searchable and the file is small. The trade-off is that you click once more.');
+    return [];
+  }
+  await P.time('Loaded html2pdf', 'html2canvas + jsPDF.', () => loadScript('html2pdf'));
+  const el = document.createElement('div');
+  el.style.cssText = 'width:720px;padding:8px;font:12pt/1.5 Georgia,serif;color:#111;background:#fff';
+  el.innerHTML = `<style>img{max-width:100%}pre{white-space:pre-wrap}</style>` + html;
+  const blob = await P.time('Painted HTML to canvas, then to PDF pages', 'html2canvas re-implements CSS painting in JavaScript to draw a <i>picture</i> of the page. jsPDF slices that picture into A4 pages. The text in the result is an image, so it is not selectable. Switch PDF engine to Browser print for real text.', () =>
+    window.html2pdf().set({ margin: [12, 12], image: { type: 'jpeg', quality: 0.92 }, html2canvas: { scale: 2, useCORS: true }, jsPDF: { unit: 'mm', format: 'a4' }, pagebreak: { mode: ['css', 'legacy'] } }).from(el).outputPdf('blob'));
+  return [{ name: title + '.pdf', blob }];
+}
+
+/* ---------- DOCX / EPUB / text ---------- */
+async function convDocx(item, target, o, P) {
+  const buf = await item.file.arrayBuffer(), name = baseOf(item.file.name);
+  try { P.note('A .docx is a ZIP of XML', 'Listed with the hand-written ZIP reader:', zipTable(zipRead(new Uint8Array(buf)))); } catch {}
+  await P.time('Loaded mammoth.js', 'mammoth maps Word styles to clean semantic HTML (Heading 1 → &lt;h1&gt;). It deliberately ignores exact fonts and spacing.', () => loadScript('mammoth'));
+  const M = window.mammoth;
+  if (target === 'txt') { const r = await M.extractRawText({ arrayBuffer: buf }); return [{ name: name + '.txt', blob: new Blob([r.value], { type: MIME.txt }) }]; }
+  if (target === 'md') { const r = await M.convertToMarkdown({ arrayBuffer: buf }); return [{ name: name + '.md', blob: new Blob([r.value], { type: MIME.md }) }]; }
+  const r = await P.time('Converted document.xml → HTML', 'Walked the &lt;w:p&gt; (paragraph) and &lt;w:r&gt; (run) elements. Images became inline data URLs.', () => M.convertToHtml({ arrayBuffer: buf }));
+  if (r.messages?.length) P.note(`${r.messages.length} formatting warning(s)`, esc(r.messages.slice(0, 3).map(m => m.message).join(' · ')));
+  if (target === 'html') return [{ name: name + '.html', blob: new Blob([htmlPage(name, r.value)], { type: MIME.html }) }];
+  return htmlToPdf(name, r.value, o, P);
+}
+async function convEpub(item, target, o, P) {
+  const { title, html } = await readEpub(item, P), name = baseOf(item.file.name);
+  if (target === 'html') return [{ name: name + '.html', blob: new Blob([htmlPage(title, html)], { type: MIME.html }) }];
+  if (target === 'txt') return [{ name: name + '.txt', blob: new Blob([htmlToText(html)], { type: MIME.txt }) }];
+  return htmlToPdf(name, html, o, P);
+}
+// textContent drops block boundaries ("end.Next"), so add line breaks after block elements first
+function htmlToText(html) {
+  const d = new DOMParser().parseFromString(html, 'text/html').body;
+  d.querySelectorAll('br').forEach(b => b.replaceWith('\n'));
+  d.querySelectorAll('p,h1,h2,h3,h4,h5,h6,li,div,section,blockquote,pre,tr').forEach(b => b.append('\n\n'));
+  return d.textContent.replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim() + '\n';
+}
+async function convText(item, target, o, P) {
+  const raw = await item.file.text(), name = baseOf(item.file.name), fmt = item.info.fmt;
+  let html;
+  if (fmt === 'md') { await loadScript('marked'); html = await P.time('Parsed Markdown', 'marked tokenizes the Markdown (headings, lists, emphasis) and renders HTML.', async () => window.marked.parse(raw)); }
+  else if (fmt === 'html') html = new DOMParser().parseFromString(raw, 'text/html').body.innerHTML;
+  else html = raw.split(/\n{2,}/).map(p => `<p>${esc(p).replace(/\n/g, '<br>')}</p>`).join('');
+  if (target === 'html') return [{ name: name + '.html', blob: new Blob([htmlPage(name, html)], { type: MIME.html }) }];
+  if (target === 'txt') return [{ name: name + '.txt', blob: new Blob([htmlToText(html)], { type: MIME.txt }) }];
+  if (target === 'docx') {
+    await loadScript('docx'); const D = window.docx;
+    const d = document.createElement('div'); d.innerHTML = html;
+    const H = { H1: D.HeadingLevel.HEADING_1, H2: D.HeadingLevel.HEADING_2, H3: D.HeadingLevel.HEADING_3 };
+    const paras = [...d.querySelectorAll('h1,h2,h3,h4,p,li,pre,blockquote')].map(n => new D.Paragraph({ heading: H[n.tagName], bullet: n.tagName === 'LI' ? { level: 0 } : undefined, children: [new D.TextRun(n.textContent)] }));
+    const blob = await P.time('Wrote DOCX', 'Mapped HTML block elements to Word paragraphs and headings.', () => D.Packer.toBlob(new D.Document({ sections: [{ children: paras }] })));
+    return [{ name: name + '.docx', blob }];
+  }
+  return htmlToPdf(name, html, o, P);
+}
+
+/* ---------- archives ---------- */
+async function readArchive(item, P) {
+  const u8 = new Uint8Array(await item.file.arrayBuffer()), fmt = item.info.fmt;
+  if (fmt === 'zip' || fmt === 'docx' || fmt === 'epub' || fmt === 'xlsx' || fmt === 'pptx') {
+    const es = zipRead(u8);
+    P.note(`Read ZIP central directory: ${es.length} files`, 'Signature 0x02014b50 per entry. The CRC-32, sizes and offsets are all stored there.', zipTable(es));
+    return Promise.all(es.map(async e => ({ name: e.name, data: await e.read() })));
+  }
+  let tarBytes = u8;
+  if (fmt === 'gz') {
+    tarBytes = await P.time('Gunzipped', 'DecompressionStream("gzip"), the browser\'s built-in DEFLATE decoder.', () => gunzip(u8));
+    if (new TextDecoder().decode(tarBytes.subarray(257, 262)) !== 'ustar') { P.note('Not a tar inside', 'The gzip held a single file.'); return [{ name: baseOf(item.file.name.replace(/\.tgz$/i, '.tar')), data: tarBytes }]; }
+  }
+  const es = tarRead(tarBytes);
+  P.note(`Walked ${es.length} TAR headers`, 'Each file has a 512-byte header with the name, an octal size and a checksum. Nothing is compressed, and there is no index, so finding one file means walking the whole archive.');
+  return es;
+}
+async function convArchive(items, target, o, P) {
+  let entries = [];
+  const allArchives = items.every(i => FAMILY[i.info.fmt] === 'archive');
+  if (allArchives && items.length === 1) entries = await readArchive(items[0], P);
+  else {
+    for (const it of items) entries.push({ name: it.file.name, data: new Uint8Array(await it.file.arrayBuffer()) });
+    P.note(`Packing ${entries.length} file${entries.length > 1 ? 's' : ''}`);
+  }
+  const base = allArchives && items.length === 1 ? baseOf(items[0].file.name.replace(/\.tar\.gz$/i, '.tgz')) : 'archive';
+  if (target === 'zip') {
+    const { blob, report } = await P.time('Wrote ZIP by hand', 'Per file: a local header + data compressed independently with CompressionStream("deflate-raw"). A file that would not shrink is stored instead. Then the central directory and the end record.', () => zipWrite(entries));
+    P.note('Per-file result', 'Already-compressed formats (JPG, MP4, ZIP) barely shrink. Text shrinks a lot.', zipTable(report));
+    return [{ name: base + '.zip', blob }];
+  }
+  const tar = tarWrite(entries);
+  P.note(`Wrote TAR by hand: ${fmtBytes(tar.size)}`, '512-byte headers + data padded to 512 bytes + two zero blocks at the end. TAR does not compress anything.');
+  if (target === 'tar') return [{ name: base + '.tar', blob: tar }];
+  const gz = await P.time('Gzipped the whole tar stream', 'One DEFLATE stream over everything, so repeats across files compress together (ZIP cannot do that). The cost: there is no random access.', async () => new Blob([await gzip(new Uint8Array(await tar.arrayBuffer()))], { type: MIME.tgz }));
+  return [{ name: base + '.tar.gz', blob: gz }];
+}
+
+/* ---------- dispatch ---------- */
+async function convertBatch(items, target, o) {
+  const fam = FAMILY[items[0].info.fmt];
+  if (['zip', 'tar', 'tgz'].includes(target)) { const P = new Pipe(`${items.length} file(s) → ${target}`); return convArchive(items, target, o, P); }
+  if (fam === 'image' && target === 'pdf') { const P = new Pipe(`${items.length} image(s) → PDF`); return imagesToPdf(items, o, P); }
+  if (fam === 'image' && target === 'gif' && (items.length > 1 || !['gif', 'apng'].includes(items[0].info.fmt))) { const P = new Pipe(`${items.length} image(s) → GIF`); return imagesToGif(items, o, P); }
+  const out = [];
+  for (const it of items) {
+    const P = new Pipe(`${it.file.name} → ${target}`);
+    try {
+      const f = FAMILY[it.info.fmt];
+      let r;
+      if (f === 'image' && !['gif', 'mp4', 'webm', 'apng'].includes(target)) r = await convImage(it, target, o, P);
+      else if (f === 'image' || f === 'video' || f === 'audio' || it.info.fmt === 'unknown') r = await convMedia(it, target, o, P);
+      else if (f === 'pdf') r = ['jpg', 'png'].includes(target) ? await pdfToImages(it, target, o, P) : await pdfToDocs(it, target, o, P);
+      else if (f === 'docx') r = await convDocx(it, target, o, P);
+      else if (f === 'epub') r = await convEpub(it, target, o, P);
+      else if (f === 'text') r = await convText(it, target, o, P);
+      else throw new Error(`No route from ${FMT[it.info.fmt]} to ${target}`);
+      out.push(...r.map(x => ({ ...x, from: it })));
+    } catch (e) { P.note('Failed', esc(e.message)); out.push({ error: e, from: it }); }
+  }
+  return out;
+}
+
+const SIZE_WHY = (f, t, o = {}, actual = '') => {
+  const fam = FAMILY[f], grew = actual === 'larger';
+  if (t === 'mp4' && f === 'gif' && grew) return 'H.264 usually makes GIFs 5–20× smaller by predicting each frame from the previous one. A few tiny, very different frames give it nothing to predict, so the fixed MP4 overhead wins.';
+  if (t === 'tar') return 'TAR does not compress. It adds a 512-byte header per file and pads every file to a 512-byte boundary.';
+  if (o.copy && ['video', 'audio'].includes(fam)) return 'Stream copy moved the same compressed packets into a new container. Only the container overhead (headers, index) changed, which is why it took milliseconds.';
+  if (t === 'wav') return 'WAV is raw PCM: about 10 MB per stereo minute, no compression at all.';
+  if (t === 'gif' && fam === 'video') return 'Video codecs store mostly the changes between frames. GIF stores each frame as its own 256-color LZW image, which is far less efficient.';
+  if (t === 'gif') return 'GIF uses LZW (lossless) with at most 256 colors, an old and simple scheme.';
+  if (t === 'mp4' && f === 'gif') return 'H.264 predicts each frame from the previous ones, so GIF → MP4 is often 5–20× smaller.';
+  if (t === 'png' && ['jpg', 'webp', 'heic', 'avif'].includes(f)) return 'Lossy → lossless: PNG stores every pixel exactly, including JPEG noise, which compresses poorly.';
+  if (t === 'jpg' && f === 'heic') return 'HEVC compresses about 2× better than JPEG\'s 1992-era DCT at similar quality.';
+  if (['jpg', 'webp'].includes(t) && grew && ['jpg', 'webp', 'heic', 'avif'].includes(f)) return `Lossy → lossy re-encode. The ${f.toUpperCase()} was already compressed, so the new encoder spends bits reproducing the old encoder's artifacts.${f === 'webp' && t === 'jpg' ? ' WebP is also about 25–35% more efficient than JPEG at the same quality.' : ''} Generation loss: quality drops and size usually does not improve.`;
+  if (['jpg', 'webp'].includes(t)) return 'Lossy encoders drop high-frequency detail your eye barely notices.';
+  if (['mp3', 'ogg', 'opus', 'm4a', 'aac'].includes(t) && fam === 'video') return 'The video stream, usually 90%+ of the bytes, was dropped.';
+  if (['mp3', 'ogg', 'opus', 'm4a', 'aac'].includes(t) && ['wav', 'flac'].includes(f)) return 'Lossless → lossy: a psychoacoustic model drops masked sounds.';
+  if (t === 'flac') return 'FLAC is lossless. Feeding it a lossy source just stores that lossy result exactly, which takes more bytes.';
+  if (t === 'svg') return 'Simple flat art becomes a few paths. Photos become thousands.';
+  if (t === 'ico') return 'An ICO bundles six separate PNGs (16 to 256 px) so Windows can pick the sharpest one for each place it shows the icon.';
+  if (t === 'docx') return 'Only the text survived, but a DOCX is a ZIP of several XML parts. That fixed overhead of a few KB dominates for short documents.';
+  if (['txt', 'md', 'html'].includes(t) && ['pdf', 'docx', 'epub'].includes(f)) return 'Only the text survived. Fonts, embedded images and layout were dropped.';
+  if (t === 'pdf' && ['docx', 'epub', 'text'].includes(fam)) return 'html2pdf stores each page as a picture (JPEG) of the text, which is far bigger than the text itself. Browser print keeps real text and stays small.';
+  if (['jpg', 'png'].includes(t) && f === 'pdf') return 'A PDF page is compact vector instructions. Rendered, it becomes millions of pixels.';
+  if (['zip', 'tgz'].includes(t)) return 'Text compresses well. Already-compressed media barely changes.';
+  if (t === 'pdf' && fam === 'image') return 'Each image is re-encoded as a JPEG inside the PDF.';
+  return 'Different codec and settings, so a different size. With stream copy it would stay about the same.';
+};
+
+/* ============================================================
+   7. UI
+   ============================================================ */
+const state = { tool: 'image', items: [], sel: 0, target: null, opts: {}, predict: null };
+const currentTool = () => TOOLS.find(t => t.id === state.tool);
+function setStatus(s) { const el = $('#status'); if (el) el.textContent = s; }
+function setBar(p) { const el = $('#bar'); if (el) { el.parentElement.classList.add('on'); el.style.width = Math.round(Math.max(0, Math.min(1, p)) * 100) + '%'; } }
+
+function renderNav() {
+  let html = '', grp = '';
+  for (const t of TOOLS) { if (t.group !== grp) { grp = t.group; html += `<h4>${esc(grp)}</h4>`; } html += `<button data-tool="${t.id}" class="${t.id === state.tool ? 'on' : ''}">${esc(t.label)}</button>`; }
+  $('#nav').innerHTML = html;
+  $('#navSelect').innerHTML = [...new Set(TOOLS.map(t => t.group))].map(g => `<optgroup label="${esc(g)}">${TOOLS.filter(t => t.group === g).map(t => `<option value="${t.id}" ${t.id === state.tool ? 'selected' : ''}>${esc(t.label)}</option>`).join('')}</optgroup>`).join('');
+}
+function pickTool(id) {
+  state.tool = id; state.target = null;
+  try { history.replaceState(null, '', '#' + id); } catch {}
+  renderNav(); renderWork(); renderInspect();
+}
+
+function targets() {
+  const tool = currentTool();
+  if (!tool.to) return [];
+  if (!state.items.length) return tool.to;
+  return reachable(state.items[0].info.fmt, tool);
+}
+const OPTS = [
+  { k: 'quality', label: 'Quality', type: 'range', min: 40, max: 100, def: 90, hint: 'Lower = smaller file, more artifacts', when: c => c.fam === 'image' && ['jpg', 'webp'].includes(c.t) },
+  { k: 'width', label: 'Max width (px)', type: 'number', def: '', ph: 'original', hint: 'Resize; height follows the aspect ratio', when: c => (c.fam === 'image' && !['ico', 'pdf'].includes(c.t)) || (['video', 'image'].includes(c.fam) && ['gif', 'apng', 'mp4', 'webm', 'mov', 'mkv', 'avi'].includes(c.t)) },
+  { k: 'colors', label: 'Colors', type: 'select', choices: [2, 4, 8, 16, 32, 64], def: 16, hint: 'Fewer colors = simpler paths', when: c => c.t === 'svg' },
+  { k: 'page', label: 'Page size', type: 'select', choices: [['fit', 'Fit image'], ['a4', 'A4 with margins']], def: 'fit', when: c => c.fam === 'image' && c.t === 'pdf' && c.tool !== 'print-a4' },
+  { k: 'sheet', label: 'Photos per page', type: 'select', choices: [1, 2, 4, 6, 9], def: '', hint: 'Fewer photos per page = bigger prints', when: c => c.tool === 'print-a4' },
+  { k: 'paper', label: 'Paper', type: 'select', choices: [['a4', 'A4 (210 × 297 mm)'], ['letter', 'US Letter (8.5 × 11 in)']], def: 'a4', when: c => c.tool === 'print-a4' },
+  { k: 'orient', label: 'Page direction', type: 'select', choices: [['portrait', 'Portrait (tall)'], ['landscape', 'Landscape (wide)']], def: 'portrait', when: c => c.tool === 'print-a4' },
+  { k: 'fit', label: 'Photo fit', type: 'select', choices: [['whole', 'Show the whole photo'], ['fill', 'Fill the space (crops edges)']], def: 'whole', when: c => c.tool === 'print-a4' },
+  { k: 'margin', label: 'Margin (mm)', type: 'number', def: 10, hint: 'Most home printers cannot print the outer 3 to 5 mm', when: c => c.tool === 'print-a4' },
+  { k: 'rotate', label: 'Turn photos sideways when that fits better', type: 'check', def: false, hint: 'A wide photo on a tall page prints larger turned 90°', when: c => c.tool === 'print-a4' },
+  { k: 'delay', label: 'Seconds per image', type: 'number', def: 0.5, step: 0.1, when: c => c.fam === 'image' && c.t === 'gif' && !['gif', 'apng'].includes(c.f) },
+  { k: 'fps', label: 'Frames / sec', type: 'number', def: 12, hint: 'GIF size grows roughly linearly with fps', when: c => ['gif', 'apng'].includes(c.t) && (c.fam === 'video' || ['gif', 'apng'].includes(c.f)) },
+  { k: 'start', label: 'Start (s)', type: 'text', def: '', ph: '0', when: c => ['video', 'audio'].includes(c.fam) },
+  { k: 'duration', label: 'Duration (s)', type: 'text', def: '', ph: 'all', hint: 'Trim to test quickly', when: c => ['video', 'audio'].includes(c.fam) },
+  { k: 'maxsize', label: 'Fit under', type: 'text', def: '', ph: 'e.g. 10MB', hint: 'Solves bitrate or quality to land under this size', when: c => ['mp4', 'mov', 'mkv', 'webm', 'mp3', 'm4a', 'aac', 'opus', 'ogg', 'jpg', 'webp', 'png'].includes(c.t) && !c.o.copy },
+  { k: 'crf', label: 'CRF', type: 'number', def: 23, hint: '18 = near-lossless, 28 = small', when: c => ['mp4', 'mov', 'mkv'].includes(c.t) && !c.o.copy },
+  { k: 'bitrate', label: 'Audio bitrate', type: 'select', choices: ['96k', '128k', '192k', '256k', '320k'], def: '192k', when: c => ['mp3', 'm4a', 'aac', 'opus'].includes(c.t) && !c.o.copy },
+  { k: 'copy', label: 'Stream copy (no re-encode)', type: 'check', def: false, hint: 'Remux only. Try MOV → MP4.', when: c => ['video', 'audio'].includes(c.fam) && ['mp4', 'mov', 'mkv', 'webm', 'mp3', 'm4a', 'aac', 'ogg', 'opus', 'flac'].includes(c.t) },
+  { k: 'dpi', label: 'DPI', type: 'select', choices: [72, 150, 300], def: 150, hint: '300 for print, 72 for screens', when: c => c.f === 'pdf' && ['jpg', 'png'].includes(c.t) },
+  { k: 'pages', label: 'Pages', type: 'text', def: '', ph: 'all, or 1-3,7', when: c => c.f === 'pdf' },
+  { k: 'engine', label: 'PDF engine', type: 'select', choices: [['html2pdf', 'html2pdf (downloads, text as image)'], ['print', 'Browser print (real text)']], def: 'html2pdf', when: c => c.t === 'pdf' && ['docx', 'epub', 'text'].includes(c.fam) },
+];
+function optCtx() { const f = state.items[0]?.info.fmt; return { f, fam: FAMILY[f] || famOfTool(), t: state.target, o: state.opts, tool: state.tool }; }
+function famOfTool() { const t = currentTool(); return t.group === 'Video & Audio' ? 'video' : t.group === 'Image' || t.group === 'GIF' ? (t.id.includes('gif') && !t.id.startsWith('image') && !t.id.startsWith('apng') ? 'video' : 'image') : t.id.includes('pdf') && !t.id.startsWith('pdf') ? 'image' : t.id.startsWith('pdf') ? 'pdf' : null; }
+
+function renderWork() {
+  const tool = currentTool(), w = $('#work');
+  if (tool.id === 'unit') return renderUnit(w, tool);
+  if (tool.id === 'time') return renderTime(w, tool);
+  if (tool.recipe !== undefined) return renderRecipe(w, tool);
+  const tg = targets();
+  if (!tg.includes(state.target)) state.target = tg[0] || null;
+  const ctx = optCtx();
+  const mismatch = state.items.length && !tg.length, sheetTool = tool.id === 'print-a4';
+  w.innerHTML = `
+    <h2>${esc(tool.label)}</h2>
+    <div class="idea">${ideaFor(tool)}</div>
+    ${dropHtml(tool.accept, tool.id === 'archive' ? 'One archive to convert, or several files to pack' : sheetTool ? 'Add the photos you want to print. Nothing is uploaded.' : 'Batch is fine. Nothing is uploaded.')}
+    ${filesHtml()}
+    ${mismatch ? `<p class="verdict miss">${tool.to.includes(state.items[0].info.fmt) ? `This file is already ${esc(FMT[state.items[0].info.fmt])} (judging by its bytes, not its name).` : `This converter can't take ${esc(FMT[state.items[0].info.fmt])} input.`} Try ${suggestTool(state.items[0].info.fmt)}.</p>` : ''}
+    <div class="opts" id="opts">
+      <div class="opt"><label for="target">Convert to</label><select class="input" id="target" ${tg.length < 2 ? '' : ''}>${tg.map(t => `<option value="${t}" ${t === state.target ? 'selected' : ''}>${t.toUpperCase()}</option>`).join('')}</select></div>
+      ${OPTS.filter(op => op.when({ ...ctx, t: state.target })).map(optHtml).join('')}
+    </div>
+    ${sheetTool ? '<div class="sheets" id="sheetPrev"></div><p class="sheet-cap" id="sheetCap"></p>' : `<div class="predict"><span>Before you convert, predict the output size:</span>
+      ${['smaller', 'about the same', 'larger'].map(p => `<label><input type="radio" name="pred" value="${p}" ${state.predict === p ? 'checked' : ''}> ${p}</label>`).join('')}</div>`}
+    <div class="go"><button class="btn" id="goBtn" ${state.items.length && state.target && !mismatch ? '' : 'disabled'}>${sheetTool ? 'Make print PDF' : 'Convert ' + (state.items.length > 1 ? state.items.length + ' files' : '')}</button>
+      ${state.items.length ? '<button class="btn ghost" id="clearBtn">Clear</button>' : ''}<span class="status" id="status"></span></div>
+    <div class="bar"><i id="bar"></i></div>
+    <div class="results" id="results"></div>`;
+  if (sheetTool) sheetPreview();
+}
+// Live page preview for the print sheet. Uses the same sheetGeom/sheetPlace maths as the PDF writer, in percentages.
+function sheetPreview() {
+  const el = $('#sheetPrev'); if (!el) return;
+  const o = collectOpts(), g = sheetGeom(o), items = state.items.filter(it => FAMILY[it.info.fmt] === 'image');
+  const pages = Math.max(1, Math.ceil(items.length / g.n)), pct = (a, b) => (a / b * 100).toFixed(3) + '%';
+  el.innerHTML = '';
+  for (let pg = 0; pg < pages; pg++) {
+    const sheet = document.createElement('div'); sheet.className = 'sheet'; sheet.style.aspectRatio = `${g.pw} / ${g.ph}`;
+    for (let slot = 0; slot < g.n; slot++) {
+      const cell = document.createElement('div'); cell.className = 'cell';
+      cell.style.cssText = `left:${pct(g.m + (slot % g.cols) * (g.cw + g.gap), g.pw)};top:${pct(g.m + Math.floor(slot / g.cols) * (g.ch + g.gap), g.ph)};width:${pct(g.cw, g.pw)};height:${pct(g.ch, g.ph)}`;
+      const it = items[pg * g.n + slot];
+      if (it) {
+        const box = document.createElement('div'), img = new Image(); box.className = 'ph'; img.alt = it.file.name;
+        const place = () => {
+          const iw = img.naturalWidth, ih = img.naturalHeight, p = sheetPlace(iw, ih, g, o);
+          box.style.width = pct(p.w, g.cw); box.style.height = pct(p.h, g.ch);
+          img.style.width = pct(iw * p.k, p.w); img.style.height = pct(ih * p.k, p.h);
+          img.style.transform = `translate(-50%,-50%)${p.rot ? ' rotate(90deg)' : ''}`;
+          cell.insertAdjacentHTML('beforeend', `<span class="dpi ${p.dpi < 150 ? 'low' : ''}" title="${iw} × ${ih} px printed ${p.w.toFixed(0)} × ${p.h.toFixed(0)} mm">${Math.round(p.dpi)} DPI${p.dpi < 150 ? ' · soft' : ''}</span>`);
+        };
+        img.onload = place;
+        img.onerror = () => { cell.innerHTML = `<span class="none">${esc(it.file.name)}<br>shown after converting</span>`; };
+        img.src = it.url || (it.url = URL.createObjectURL(it.file));
+        box.append(img); cell.append(box);
+      }
+      sheet.append(cell);
+    }
+    el.append(sheet);
+  }
+  $('#sheetCap').innerHTML = `${items.length ? `<b>${pages} page${pages > 1 ? 's' : ''}</b> of ` : ''}${g.paper} ${g.land ? 'landscape' : 'portrait'} · each photo up to ${g.cw.toFixed(0)} × ${g.ch.toFixed(0)} mm. The dashed lines are guides and are not printed. The badge is the DPI each photo prints at: 300 is sharp, under 150 looks soft.`;
+}
+function filesHtml() {
+  return `<div class="files">${state.items.map((it, i) => {
+    const e = EXT_ALIAS[extOf(it.file.name)] || extOf(it.file.name);
+    const mis = e && it.info.fmt !== 'unknown' && e !== it.info.fmt && !(e === 'png' && it.info.fmt === 'apng') && !(e === 'gz' && it.info.fmt === 'gz');
+    return `<div class="file ${i === state.sel ? 'sel' : ''}" data-sel="${i}"><span class="nm">${esc(it.file.name)}</span>
+      ${it.exif?.gps ? '<span class="badge warn" title="This photo stores where it was taken. Converting strips it.">GPS</span>' : ''}
+      <span class="badge ${mis ? 'warn' : ''}" title="${mis ? 'Extension says .' + esc(e) + ' but the bytes say ' + esc(FMT[it.info.fmt]) : 'Detected from the file signature'}">${mis ? '⚠ ' : ''}${esc(it.info.fmt)}</span>
+      <span class="sz">${fmtBytes(it.file.size)}</span><button class="x" data-rm="${i}" aria-label="Remove">×</button></div>`;
+  }).join('')}</div>`;
+}
+const dropHtml = (accept, hint) => `<label class="drop" id="drop"><input type="file" id="fileIn" multiple hidden accept="${accept === '*' ? '' : esc(accept || '')}">
+  <strong>Drop files here, click to choose, or paste</strong><span>${hint}</span></label>`;
+function renderRecipe(w, tool) {
+  if (state.recipeFor !== tool.id) { state.recipeStr = tool.recipe; state.recipeFor = tool.id; }
+  let steps = null, err = '';
+  try { steps = parseRecipe(state.recipeStr); } catch (e) { err = e.message; }
+  const first = state.items[0]?.info.fmt;
+  const routeErr = steps && first && !reachable(first, ANY_TOOL).includes(steps[0].to) ? `Step 1 can't take ${FMT[first] || first} input.` : '';
+  w.innerHTML = `<h2>${esc(tool.label)}</h2>
+    <div class="idea">${ideaFor(tool)}</div>
+    <div class="opt" style="margin-bottom:12px"><label for="recipeIn">Recipe</label>
+      <input class="input mono" id="recipeIn" spellcheck="false" style="width:100%;font-family:var(--font-family-code)" value="${esc(state.recipeStr)}">
+      <span class="hint" style="max-width:none">Syntax: <code>target:option=value,…</code> and <code>|</code> to chain. Options: ${OPT_KEYS().map(k => `<code>${k}</code>`).join(' ')}</span></div>
+    <div class="recipe-steps">${steps ? steps.map((s, i) => `<span class="badge">${i + 1}. ${esc(describeStep(s))}</span>`).join('<span class="arrow">→</span>') : `<span class="badge warn">${esc(err)}</span>`}</div>
+    ${dropHtml(tool.accept, 'Each step runs on the previous step\'s output. Nothing is uploaded.')}
+    ${filesHtml()}
+    ${routeErr ? `<p class="verdict miss">${esc(routeErr)}</p>` : ''}
+    <div class="go"><button class="btn" id="goBtn" ${state.items.length && steps && !routeErr ? '' : 'disabled'}>Run recipe</button>
+      <button class="btn ghost" id="shareBtn" ${steps ? '' : 'disabled'}>Copy share link</button>
+      ${state.items.length ? '<button class="btn ghost" id="clearBtn">Clear</button>' : ''}<span class="status" id="status"></span></div>
+    <div class="bar"><i id="bar"></i></div>
+    <div class="results" id="results"></div>`;
+  $('#recipeIn').onchange = e => { state.recipeStr = e.target.value; renderWork(); };
+  $('#shareBtn').onclick = async () => {
+    const link = `${location.origin}${location.pathname}#recipe=${encodeURIComponent(state.recipeStr)}`;
+    try { await navigator.clipboard.writeText(link); setStatus('Link copied'); } catch { prompt('Copy this link:', link); }
+  };
+}
+function optHtml(op) {
+  const v = state.opts[op.k] ?? op.def;
+  let ctl;
+  if (op.type === 'check') return `<div class="opt check"><label class="chk"><input type="checkbox" data-opt="${op.k}" ${v ? 'checked' : ''}> ${esc(op.label)}</label>${op.hint ? `<span class="hint">${esc(op.hint)}</span>` : ''}</div>`;
+  if (op.type === 'select') ctl = `<select class="input" data-opt="${op.k}">${op.choices.map(c => { const [val, lab] = Array.isArray(c) ? c : [c, c]; return `<option value="${val}" ${String(val) === String(v) ? 'selected' : ''}>${esc(lab)}</option>`; }).join('')}</select>`;
+  else if (op.type === 'range') ctl = `<input type="range" class="input" style="padding:0;border:0;background:none;height:36px" min="${op.min}" max="${op.max}" value="${v}" data-opt="${op.k}">`;
+  else ctl = `<input class="input" type="${op.type}" ${op.step ? `step="${op.step}"` : ''} placeholder="${esc(op.ph || '')}" value="${esc(v)}" data-opt="${op.k}">`;
+  return `<div class="opt"><label>${esc(op.label)}${op.type === 'range' ? ` <span id="v-${op.k}">${v}</span>` : ''}</label>${ctl}${op.hint ? `<span class="hint">${esc(op.hint)}</span>` : ''}</div>`;
+}
+function suggestTool(fmt) {
+  const fam = FAMILY[fmt];
+  const id = { image: 'image', video: 'video', audio: 'audio', pdf: 'pdf', docx: 'document', epub: 'ebook', text: 'document', archive: 'archive' }[fam];
+  return id ? `<button class="btn ghost" style="padding:2px 10px" data-tool="${id}">${esc(TOOLS.find(t => t.id === id).label)}</button>` : 'another file';
+}
+
+function privacyHtml(it) {
+  const x = it.exif;
+  if (it.info.fmt === 'heic') return '<h5>Privacy</h5><p>Phone HEIC photos usually carry EXIF, often including GPS location. Converting here re-draws the pixels on a canvas, which drops all of that metadata.</p>';
+  if (!x) return it.info.fmt === 'jpg' ? '<h5>Privacy</h5><p>No EXIF metadata found.</p>' : '';
+  const rows = [x.make || x.model ? ['Camera', [x.make, x.model].filter(Boolean).join(' ')] : null, x.taken ? ['Taken', x.taken] : null, x.software ? ['Software', x.software] : null].filter(Boolean);
+  return `<h5>Privacy: hidden metadata</h5>
+    ${x.gps ? `<p class="verdict miss"><b>This photo contains its GPS location</b> (${x.gps.lat}, ${x.gps.lon}). Anyone you send the original to can see where it was taken. Converting it here strips that location: pixels are re-drawn on a canvas, and the EXIF block is not copied.</p>` : ''}
+    ${rows.length ? `<table class="flags">${rows.map(([k, v]) => `<tr><td>${k}</td><td>${esc(v)}</td></tr>`).join('')}</table>` : ''}
+    <p style="font-size:12.5px;color:var(--color-text-secondary);margin-top:6px">Read by hand: JPEG APP1 segment → "Exif" → TIFF header (byte order II or MM) → IFD0 → GPS IFD (tag 0x8825), with coordinates stored as degree/minute/second fractions.</p>`;
+}
+function renderInspect() {
+  const el = $('#hood-inspect'), it = state.items[state.sel];
+  const tool = currentTool();
+  if (tool.id === 'unit' || tool.id === 'time') { el.innerHTML = `<h5>Key idea</h5><p>${ideaFor(tool)}</p>`; return; }
+  if (!it) { el.innerHTML = '<p class="empty">Add a file to see its first bytes. The format is identified from its <b>magic number</b> (signature bytes), not from its name, the same way the Unix <code>file</code> command works.</p>'; return; }
+  const e = EXT_ALIAS[extOf(it.file.name)] || extOf(it.file.name);
+  const [o, l] = it.info.sig;
+  const rows = o >= 32 ? Math.min(Math.ceil((o + l) / 16), 18) : 4;
+  el.innerHTML = `<h5>${esc(it.file.name)}</h5>
+    <p><b>${esc(FMT[it.info.fmt])}</b> · ${fmtBytes(it.file.size)}${e && e !== it.info.fmt && it.info.fmt !== 'unknown' ? ` · <span class="badge warn">named .${esc(e)}</span>` : ''}</p>
+    <div class="hex">${hexdump(it.head, it.info.sig, rows)}</div>
+    ${privacyHtml(it)}
+    <h5>Why the bytes say ${esc(it.info.fmt)}</h5><p>${it.info.why}</p>
+    ${e && e !== it.info.fmt && it.info.fmt !== 'unknown' && !(e === 'png' && it.info.fmt === 'apng') ? `<p class="verdict miss">The extension says <b>.${esc(e)}</b> but the bytes say <b>${esc(it.info.fmt)}</b>. Programs that trust the name can fail on this file. Programs that sniff bytes (browsers, ffmpeg, this lab) handle it.</p>` : ''}`;
+}
+
+async function makeItem(file) {
+  const head = new Uint8Array(await file.slice(0, 131072).arrayBuffer());
+  const info = sniff(head, file.name);
+  return { file, head, info, exif: info.fmt === 'jpg' ? readExif(head) : null };
+}
+async function addFiles(list) {
+  for (const file of list) state.items.push(await makeItem(file));
+  state.sel = Math.max(0, state.items.length - list.length);
+  if (currentTool().recipe === undefined && state.items.length && !targets().length) {
+    // dropped something this converter can't take: jump to the converter that can, instead of a dead end
+    const id = { image: 'image', video: 'video', audio: 'audio', pdf: 'pdf', docx: 'document', epub: 'ebook', text: 'document', archive: 'archive' }[FAMILY[state.items[0].info.fmt]];
+    if (id && !['unit', 'time'].includes(state.tool)) { pickTool(id); return; }
+  }
+  renderWork(); renderInspect();
+}
+// Paste images or files straight from the clipboard (Ctrl/Cmd+V)
+document.addEventListener('paste', e => {
+  const files = [...(e.clipboardData?.files || [])];
+  if (!files.length || ['unit', 'time'].includes(state.tool) || e.target.closest?.('input,textarea')) return;
+  e.preventDefault();
+  addFiles(files.map((f, i) => f.name && f.name !== 'image.png' ? f : new File([f], `pasted-${Date.now()}-${i}.${(f.type.split('/')[1] || 'bin').replace('jpeg', 'jpg')}`, { type: f.type })));
+});
+
+async function run() {
+  const btn = $('#goBtn'); btn.disabled = true;
+  pipes = []; renderPipeline(); switchHood('pipeline');
+  const t0 = performance.now(); setBar(0);
+  const isRecipe = currentTool().recipe !== undefined;
+  let results, target = state.target, opts = collectOpts();
+  try {
+    if (isRecipe) { const steps = parseRecipe(state.recipeStr); target = steps.at(-1).to; opts = { ...defaultOpts(), ...steps.at(-1).opts }; results = await runRecipe(state.items, steps); }
+    else results = await convertBatch(state.items, state.target, opts);
+  }
+  catch (e) { results = [{ error: e }]; (pipes.at(-1) || new Pipe('Error')).note('Failed', esc(e.message)); }
+  renderResults(results, state.items, target, opts, t0, isRecipe || state.tool === 'print-a4' ? null : state.predict);
+  if (state.tool === 'print-a4' && results.some(r => r.blob)) $('#results')?.insertAdjacentHTML('beforeend', '<p class="sheet-cap">In the print dialog choose <b>Actual size (100%)</b> rather than "Fit to page", and a photo or best quality setting for color.</p>');
+  btn.disabled = false;
+}
+function renderResults(results, items, target, opts, t0, predict, byAgent) {
+  setBar(1);
+  const inSize = items.reduce((a, i) => a + i.file.size, 0);
+  const ok = results.filter(r => r.blob), bad = results.filter(r => r.error);
+  setStatus(`${byAgent ? byAgent + ' finished' : 'Done'} in ${((performance.now() - t0) / 1000).toFixed(1)}s${bad.length ? ` · ${bad.length} failed` : ''}`);
+  const outSize = ok.reduce((a, r) => a + r.blob.size, 0);
+  const res = $('#results');
+  if (!res) return;
+  res.innerHTML = (byAgent ? `<p class="status">Converted by <b>${esc(byAgent)}</b>. See the Agents tab for the call.</p>` : '') + results.map((r, i) => {
+    if (r.error) return `<div class="res err">${esc((r.from ? r.from.file.name + ': ' : '') + r.error.message)}</div>`;
+    const url = URL.createObjectURL(r.blob), t = r.blob.type;
+    const prev = t.startsWith('image/') ? `<img src="${url}" alt="">` : t.startsWith('video/') ? `<video src="${url}" muted controls></video>` : t.startsWith('audio/') ? `<audio src="${url}" controls></audio>` : '';
+    const ratio = r.from && results.filter(x => x.from === r.from).length === 1 ? ` · ${ratioText(r.from.file.size, r.blob.size)}` : '';
+    return `<div class="res">${prev}<div class="nm">${esc(r.name)}<div class="meta">${fmtBytes(r.blob.size)}${ratio}</div></div>${t === 'application/pdf' ? `<a class="btn ghost" href="${url}" target="_blank" rel="noopener">Open to print</a>` : ''}<a class="btn" href="${url}" download="${esc(r.name)}">Download</a></div>`;
+  }).join('') + (ok.length > 1 ? `<button class="btn ghost" id="zipAll">Download all as .zip</button>` : '');
+  if (ok.length > 1) $('#zipAll').onclick = async () => {
+    const { blob } = await zipWrite(await Promise.all(ok.map(async r => ({ name: r.name, data: new Uint8Array(await r.blob.arrayBuffer()) }))));
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'converted.zip'; a.click();
+  };
+  if (ok.length && inSize) {
+    const actual = outSize < inSize * 0.9 ? 'smaller' : outSize > inSize * 1.1 ? 'larger' : 'about the same';
+    const why = parseSize(opts.maxsize) ? `You set a size limit of ${fmtBytes(parseSize(opts.maxsize))}, so the encoder settings were solved to fit it.` : SIZE_WHY(items[0].info.fmt, target, opts, actual);
+    const p = predict;
+    res.insertAdjacentHTML('beforeend', `<div class="verdict ${p && p !== actual ? 'miss' : ''}">${p ? (p === actual ? '✓ Your prediction was right. ' : `✗ You predicted <b>${p}</b>. `) : ''}${fmtBytes(inSize)} → ${fmtBytes(outSize)}: <b>${actual}</b>. ${why}</div>`);
+  }
+}
+const ratioText = (a, b) => b <= a ? `${(a / b).toFixed(1)}× smaller than input` : `${(b / a).toFixed(1)}× larger than input`;
+function collectOpts() {
+  const o = {};
+  for (const op of OPTS) o[op.k] = state.opts[op.k] ?? op.def;
+  if (state.tool === 'print-a4') o.sheet = o.sheet || 1; else o.sheet = '';
+  return o;
+}
+function switchHood(which) {
+  $$('[data-hood]').forEach(b => b.classList.toggle('on', b.dataset.hood === which));
+  for (const k of ['inspect', 'pipeline', 'agents']) $('#hood-' + k).hidden = which !== k;
+  if (which === 'agents') renderAgents();
+}
+
+/* ---------- events ---------- */
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-tool]'); if (t) { pickTool(t.dataset.tool); if (t.closest('#view-learn')) switchView('convert'); return; }
+  const rm = e.target.closest('[data-rm]'); if (rm) { e.preventDefault(); e.stopPropagation(); state.items.splice(+rm.dataset.rm, 1); state.sel = 0; renderWork(); renderInspect(); return; }
+  const sel = e.target.closest('[data-sel]'); if (sel) { state.sel = +sel.dataset.sel; renderWork(); renderInspect(); switchHood('inspect'); return; }
+  const hb = e.target.closest('[data-hood]'); if (hb) return switchHood(hb.dataset.hood);
+  const vb = e.target.closest('[data-view]'); if (vb) return switchView(vb.dataset.view);
+  if (e.target.id === 'goBtn') return run();
+  if (e.target.id === 'clearBtn') { state.items = []; renderWork(); renderInspect(); }
+});
+document.addEventListener('change', e => {
+  if (e.target.id === 'fileIn') { addFiles([...e.target.files]); return; }
+  if (e.target.id === 'navSelect') return pickTool(e.target.value);
+  if (e.target.id === 'target') { state.target = e.target.value; renderWork(); return; }
+  if (e.target.name === 'pred') { state.predict = e.target.value; return; }
+  const k = e.target.dataset?.opt;
+  if (k) { state.opts[k] = e.target.type === 'checkbox' ? e.target.checked : e.target.value; if (e.target.type === 'checkbox') renderWork(); else if (state.tool === 'print-a4') sheetPreview(); }
+});
+document.addEventListener('input', e => { const k = e.target.dataset?.opt; if (k && e.target.type === 'range') { state.opts[k] = e.target.value; const s = $('#v-' + k); if (s) s.textContent = e.target.value; } });
+document.addEventListener('dragover', e => { if (e.target.closest('#drop')) { e.preventDefault(); $('#drop').classList.add('over'); } });
+document.addEventListener('dragleave', e => { if (e.target.closest('#drop')) $('#drop').classList.remove('over'); });
+document.addEventListener('drop', e => { if (e.target.closest('#drop')) { e.preventDefault(); addFiles([...e.dataTransfer.files]); } else if (e.dataTransfer?.files?.length) e.preventDefault(); });
+window.addEventListener('dragover', e => e.preventDefault());
+
+/* ============================================================
+   8. UNIT CONVERTER: everything goes through one base unit
+   ============================================================ */
+const UNITS = {
+  Length: { base: 'm', u: { mm: .001, cm: .01, m: 1, km: 1000, in: .0254, ft: .3048, yd: .9144, mi: 1609.344, 'nautical mi': 1852 } },
+  Mass: { base: 'kg', u: { mg: 1e-6, g: .001, kg: 1, 'metric ton': 1000, oz: .028349523125, lb: .45359237, stone: 6.35029318 } },
+  Volume: { base: 'L', u: { mL: .001, L: 1, 'm³': 1000, tsp: .00492892159375, tbsp: .01478676478125, 'fl oz': .0295735295625, cup: .2365882365, pint: .473176473, quart: .946352946, gallon: 3.785411784 } },
+  Area: { base: 'm²', u: { 'cm²': 1e-4, 'm²': 1, hectare: 1e4, 'km²': 1e6, 'in²': .00064516, 'ft²': .09290304, 'yd²': .83612736, acre: 4046.8564224, 'mi²': 2589988.110336 } },
+  Speed: { base: 'm/s', u: { 'm/s': 1, 'km/h': 1 / 3.6, mph: .44704, knot: 1852 / 3600, 'ft/s': .3048 } },
+  'Digital storage': { base: 'byte', u: { bit: .125, byte: 1, KB: 1e3, MB: 1e6, GB: 1e9, TB: 1e12, KiB: 1024, MiB: 1048576, GiB: 1073741824, TiB: 1099511627776 } },
+  Time: { base: 's', u: { ms: .001, s: 1, min: 60, hour: 3600, day: 86400, week: 604800, 'year (365.25 d)': 31557600 } },
+  Energy: { base: 'J', u: { J: 1, kJ: 1000, cal: 4.184, kcal: 4184, Wh: 3600, kWh: 3.6e6, BTU: 1055.05585 } },
+  Temperature: { base: 'K', affine: true, u: { '°C': [v => v + 273.15, k => k - 273.15], '°F': [v => (v - 32) * 5 / 9 + 273.15, k => (k - 273.15) * 9 / 5 + 32], K: [v => v, k => k] } },
+};
+const ust = { cat: 'Length', val: '1', from: 'mi', to: 'km' };
+const nice = x => !isFinite(x) ? '—' : Math.abs(x) >= 1e9 || (Math.abs(x) < 1e-4 && x !== 0) ? x.toExponential(6) : (+x.toPrecision(10)).toLocaleString(undefined, { maximumFractionDigits: 8 });
+function renderUnit(w, tool) {
+  const C = UNITS[ust.cat], names = Object.keys(C.u);
+  if (!names.includes(ust.from)) ust.from = names[0];
+  if (!names.includes(ust.to)) ust.to = names[1];
+  const v = parseFloat(ust.val);
+  const toBase = n => C.affine ? C.u[n][0](v) : v * C.u[n];
+  const fromBase = (b, n) => C.affine ? C.u[n][1](b) : b / C.u[n];
+  const b = toBase(ust.from);
+  const formula = C.affine ? `${ust.val} ${ust.from} → ${nice(b)} K (base) → ${nice(fromBase(b, ust.to))} ${ust.to}` : `${ust.val} ${ust.from} × ${nice(C.u[ust.from])} ÷ ${nice(C.u[ust.to])} = ${nice(fromBase(b, ust.to))} ${ust.to}`;
+  w.innerHTML = `<h2>${esc(tool.label)}</h2><div class="idea">${ideaFor(tool)}</div>
+    <div class="tool-grid">
+      <div class="opt"><label>Category</label><select class="input" id="uCat">${Object.keys(UNITS).map(k => `<option ${k === ust.cat ? 'selected' : ''}>${k}</option>`).join('')}</select></div>
+      <div class="opt"><label>Value</label><input class="input" id="uVal" type="number" value="${esc(ust.val)}"></div>
+      <div class="opt"><label>From</label><select class="input" id="uFrom">${names.map(n => `<option ${n === ust.from ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></div>
+      <div class="opt"><label>To</label><select class="input" id="uTo">${names.map(n => `<option ${n === ust.to ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></div>
+    </div>
+    <div class="formula">${esc(formula)}</div>
+    <table class="utable" id="uTable">${names.map(n => `<tr class="${n === ust.to ? 'hit' : ''}"><td>${esc(n)}</td><td>${nice(fromBase(b, n))}</td></tr>`).join('')}</table>
+    ${ust.cat === 'Digital storage' ? '<p class="verdict miss" style="margin-top:12px">KB = 1,000 bytes (SI). KiB = 1,024 bytes (binary). Drive makers use GB and Windows shows GiB while labeling it "GB". That is why a 1 TB drive shows as about 931 "GB".</p>' : ''}
+    ${ust.cat === 'Temperature' ? '<p class="verdict miss" style="margin-top:12px">You cannot convert temperature with one factor, because the zero points differ (0 °C ≠ 0 °F). Each scale needs a function to the base (Kelvin) and back: scale <i>and</i> offset.</p>' : ''}`;
+  $('#uCat').onchange = e => { ust.cat = e.target.value; renderUnit(w, tool); };
+  $('#uFrom').onchange = e => { ust.from = e.target.value; renderUnit(w, tool); };
+  $('#uTo').onchange = e => { ust.to = e.target.value; renderUnit(w, tool); };
+  $('#uVal').oninput = e => { ust.val = e.target.value; const pos = e.target.selectionStart; renderUnit(w, tool); const i = $('#uVal'); i.focus(); try { i.setSelectionRange(pos, pos); } catch {} };
+}
+
+/* ============================================================
+   9. TIME CONVERTER: IANA zones via Intl, DST-aware
+   ============================================================ */
+const localZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+const ZONES = (() => { try { return Intl.supportedValuesOf('timeZone'); } catch { return ['UTC', 'America/New_York', 'America/Chicago', 'America/Denver', 'America/Los_Angeles', 'Europe/London', 'Europe/Berlin', 'Asia/Kolkata', 'Asia/Tokyo', 'Australia/Sydney']; } })();
+const tst = { zone: localZone, when: null, list: [...new Set([localZone, 'UTC', 'America/New_York', 'America/Los_Angeles', 'Europe/London', 'Asia/Kolkata', 'Asia/Tokyo'])], ts: '' };
+function zoneOffsetMin(zone, date) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: zone, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' }).formatToParts(date).map(x => [x.type, x.value]));
+  return (Date.UTC(+p.year, p.month - 1, +p.day, +p.hour, +p.minute, +p.second) - Math.floor(date.getTime() / 1000) * 1000) / 60000;
+}
+// wall-clock time in a zone -> instant, with the "compatible" rule used by Temporal and most calendars:
+// the offsets before and after a transition give two candidates. If both round-trip (fall-back overlap),
+// take the earlier one. If neither does (spring-forward gap), the time never existed: take the later one,
+// which moves the clock forward by the gap (02:30 becomes 03:30).
+function wallToInstant(str, zone) {
+  const [d, t] = str.split('T'); const [y, mo, da] = d.split('-').map(Number); const [h, mi] = t.split(':').map(Number);
+  const wall = Date.UTC(y, mo - 1, da, h, mi);
+  const offs = [...new Set([zoneOffsetMin(zone, new Date(wall - 86400000)), zoneOffsetMin(zone, new Date(wall + 86400000)), zoneOffsetMin(zone, new Date(wall))])];
+  const cands = offs.map(o => wall - o * 60000).sort((a, b) => a - b);
+  const valid = cands.filter(c => c + zoneOffsetMin(zone, new Date(c)) * 60000 === wall);
+  if (valid.length) return { date: new Date(valid[0]), gap: false, ambiguous: valid.length > 1 };
+  return { date: new Date(cands.at(-1)), gap: true, ambiguous: false };
+}
+const offStr = m => `UTC${m < 0 ? '−' : '+'}${String(Math.floor(Math.abs(m) / 60)).padStart(2, '0')}:${String(Math.abs(m) % 60).padStart(2, '0')}`;
+function isDst(zone, date) { const y = date.getUTCFullYear(); const a = zoneOffsetMin(zone, new Date(Date.UTC(y, 0, 1))), b = zoneOffsetMin(zone, new Date(Date.UTC(y, 6, 1))); return a !== b && zoneOffsetMin(zone, date) === Math.max(a, b); }
+function nowLocalStr(zone) { const d = new Date(Date.now() + zoneOffsetMin(zone, new Date()) * 60000); return d.toISOString().slice(0, 16); }
+function renderTime(w, tool) {
+  if (!tst.when) tst.when = nowLocalStr(tst.zone);
+  const { date, gap, ambiguous } = wallToInstant(tst.when, tst.zone);
+  const fmt = z => new Intl.DateTimeFormat(undefined, { timeZone: z, weekday: 'short', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }).format(date);
+  const tsNum = tst.ts.trim() === '' ? null : Number(tst.ts.trim());
+  const tsDate = tsNum == null || isNaN(tsNum) ? null : new Date(Math.abs(tsNum) >= 1e12 ? tsNum : tsNum * 1000);
+  w.innerHTML = `<h2>${esc(tool.label)}</h2><div class="idea">${ideaFor(tool)}</div>
+    <div class="tool-grid">
+      <div class="opt"><label>Date & time</label><input class="input" type="datetime-local" id="tWhen" value="${esc(tst.when)}"></div>
+      <div class="opt"><label>In zone</label><select class="input" id="tZone">${ZONES.map(z => `<option ${z === tst.zone ? 'selected' : ''}>${esc(z)}</option>`).join('')}</select></div>
+      <div class="opt"><label>Add zone</label><select class="input" id="tAdd"><option value="">Choose…</option>${ZONES.map(z => `<option>${esc(z)}</option>`).join('')}</select></div>
+      <div class="opt"><label>&nbsp;</label><button class="btn ghost" id="tNow">Now</button></div>
+    </div>
+    ${gap ? '<p class="verdict miss">That wall-clock time <b>does not exist</b> in this zone. Clocks jumped forward over it (DST "spring forward"). It is shown moved forward by the gap, the way calendars handle it.</p>' : ''}
+    ${ambiguous ? '<p class="verdict miss">That wall-clock time <b>happens twice</b> in this zone, because clocks fell back an hour. The first occurrence is shown.</p>' : ''}
+    <div class="formula">Instant (UTC): ${date.toISOString()} · Unix: ${Math.floor(date.getTime() / 1000)}</div>
+    <div>${tst.list.map(z => { const off = zoneOffsetMin(z, date); return `<div class="zone"><div><b>${esc(z)}</b>${z === localZone ? ' <span class="badge">you</span>' : ''}<div class="off">${offStr(off)}${isDst(z, date) ? ' · daylight saving in effect' : ''}</div></div><div class="when">${esc(fmt(z))}</div>${z !== tst.zone ? `<button class="x" data-tz-rm="${esc(z)}" aria-label="Remove">×</button>` : '<span></span>'}</div>`; }).join('')}</div>
+    <div class="sect"><h3>Unix timestamp</h3>
+      <div class="tool-grid"><div class="opt"><label>Seconds or milliseconds</label><input class="input" id="tTs" placeholder="${Math.floor(Date.now() / 1000)}" value="${esc(tst.ts)}"></div></div>
+      ${tsDate && !isNaN(tsDate) ? `<div class="formula">${Math.abs(tsNum) >= 1e12 ? 'Read as milliseconds (13 digits)' : 'Read as seconds (10 digits)'} → ${tsDate.toISOString()} · ${esc(tsDate.toLocaleString())} local</div>` : ''}
+      <p class="hint" style="font-size:12px;color:var(--color-text-secondary)">A Unix timestamp counts seconds since 1970-01-01 00:00 UTC, so it has no time zone. JavaScript uses milliseconds, which is why you see both 10- and 13-digit values. Signed 32-bit seconds overflow on 2038-01-19 (the Year 2038 problem).</p>
+    </div>`;
+  $('#tWhen').onchange = e => { if (e.target.value) { tst.when = e.target.value; renderTime(w, tool); } };
+  $('#tZone').onchange = e => { tst.zone = e.target.value; if (!tst.list.includes(tst.zone)) tst.list.unshift(tst.zone); renderTime(w, tool); };
+  $('#tAdd').onchange = e => { if (e.target.value && !tst.list.includes(e.target.value)) tst.list.push(e.target.value); renderTime(w, tool); };
+  $('#tNow').onclick = () => { tst.when = nowLocalStr(tst.zone); renderTime(w, tool); };
+  $('#tTs').oninput = e => { tst.ts = e.target.value; const pos = e.target.selectionStart; renderTime(w, tool); const i = $('#tTs'); i.focus(); try { i.setSelectionRange(pos, pos); } catch {} };
+  $$('[data-tz-rm]', w).forEach(b => b.onclick = () => { tst.list = tst.list.filter(z => z !== b.dataset.tzRm); renderTime(w, tool); });
+}
+
+/* ============================================================
+   10. LEARN VIEW
+   ============================================================ */
+const CONCEPTS = [
+  ['The extension is a label. The bytes are the format.', 'Most formats start with a fixed <b>magic number</b>: <code>89 50 4E 47</code> for PNG, <code>FF D8 FF</code> for JPEG, <code>%PDF</code>, <code>PK</code> for ZIP. Every file you add here is identified that way. That is how this lab knows a .jfif is a JPEG and a .docx is a ZIP.', 'jfif-png', 'Where is the TAR signature, and why is it not at byte 0?', 'At offset 257, inside the first 512-byte header. TAR starts with a file name, so there is no fixed byte to match at offset 0.'],
+  ['Container ≠ codec', 'MP4, MOV, MKV and WebM are <b>containers</b>: boxes holding timed streams, plus an index. H.264, HEVC, VP9, AAC and Opus are <b>codecs</b>: how each stream is compressed. MOV and MP4 share the ISO-BMFF box format, so MOV → MP4 is often a pure <b>remux</b>.', 'mov-mp4', 'You remux an MKV with VP9 video into MP4. Is that allowed?', 'In modern players, yes. MP4 can carry VP9. AVI cannot, and a GIF is not a video container at all, so those always need a re-encode.'],
+  ['Lossy vs lossless, and why converting can make files bigger', 'Lossy codecs (JPEG, MP3, AAC, H.264) throw away information you are unlikely to notice. Lossless ones (PNG, FLAC, ZIP) keep every bit. Converting lossy → lossless keeps the artifacts too, at full cost, so JPG → PNG usually <i>grows</i>.', 'webp-png', 'Will MP3 → FLAC improve the audio?', 'No. FLAC stores the already-lossy MP3 exactly. The file grows about 3–5× and the sound is the same.'],
+  ['Raw pixels are huge', 'Every image becomes width × height × 4 bytes (RGBA) once decoded. A 4032×3024 phone photo is about 49 MB in memory, even if the HEIC on disk is 1.5 MB. The Pipeline tab shows this number for each image.', 'heic-jpg', 'Why does HEIC beat JPEG?', 'It reuses HEVC video\'s intra prediction: blocks are predicted from their neighbors with many angular modes, and only the error is stored. JPEG\'s 8×8 DCT dates from 1992.'],
+  ['Why GIFs are enormous', 'GIF dates from 1987: a 256-color palette, LZW compression, and every frame stored on its own. Modern video sends a keyframe and then mostly <i>differences</i>. So the best GIF trick is a <b>per-clip palette</b> (palettegen), and the best answer is often "send an MP4 instead".', 'video-gif', 'What does dithering do?', 'It fakes colors that are not in the palette by mixing nearby palette colors in a pattern. Your eye blends them, so you see smoother gradients.'],
+  ['A PDF has no paragraphs', 'Inside a PDF page are drawing operators: <i>move to (72, 700), show glyphs "Hel"</i>. There are no lines, paragraphs or reading order. PDF → Word sorts glyph runs by position and groups them back into lines and paragraphs. Tables and columns break because that grouping is a guess.', 'pdf-word', 'A PDF gives "no text layer". What is it?', 'A scan: each page is an image. You need OCR (optical character recognition) to get text.'],
+  ['DOCX, EPUB, XLSX, JAR, APK: all ZIP files', 'Office files are ZIPs of XML. EPUBs are ZIPs of XHTML with an OPF manifest and a spine (reading order). Drop a .docx into the Archive Converter and you will see <code>word/document.xml</code>.', 'archive', 'Why must an EPUB\'s first ZIP entry be an uncompressed "mimetype"?', 'So any tool can identify the file by reading fixed bytes 30–58 without understanding ZIP.'],
+  ['ZIP vs TAR.GZ', 'ZIP compresses each file separately and keeps a <b>central directory at the end</b>, so you can extract one file instantly. TAR concatenates files with 512-byte headers, and gzip compresses that whole stream, so repeated content <i>across</i> files compresses together. Many similar text files compress better as .tar.gz. A folder of JPEGs comes out about the same either way.', 'archive', 'Why is the ZIP index at the end, not the start?', 'So a writer can stream files out without knowing the total in advance, then write the directory last. Readers start from the end.'],
+  ['Two ways to make a PDF from HTML', '<b>html2pdf</b> takes a <i>screenshot</i> of the HTML (html2canvas) and puts the images into PDF pages. It always downloads, but the text is not selectable. <b>Browser print</b> uses the real layout engine, so you get real, searchable text and smaller files. It costs one extra click.', 'docx-pdf', 'Which one keeps hyperlinks working?', 'Browser print. html2pdf turns the page into images, so the links are gone.'],
+  ['Time zones are rules, not offsets', '"EST" is −05:00, but America/New_York switches between −05:00 and −04:00. Some wall-clock times do not exist (the spring-forward gap), and some happen twice (fall back). Always store instants (UTC or Unix time) and convert to a zone only for display.', 'time', 'Why do Unix timestamps come in 10 or 13 digits?', 'Seconds (10 digits for current dates) vs milliseconds (13 digits, the JavaScript default).'],
+  ['Built for agents, not only people', 'An agent that clicks buttons is slow and brittle. This page also <b>registers tools</b> (WebMCP) and exposes <code>window.convertLab</code>, so an agent can call <code>convert_file</code> with a recipe and get the bytes back. A Claude Code plugin drives the same engine from the terminal. Every agent call is logged in the <b>Agents</b> tab, so the person can see what happened to their files.', 'r-custom', 'Why mark inspect_file as readOnlyHint but not convert_file?', 'readOnlyHint tells an agent a tool only reads, so it can run it without asking. convert_file creates new files, so it is left unmarked. It is not consequentialHint either: nothing is sent, bought, or deleted.'],
+  ['Fit under a size by working backwards', 'A file size is bitrate × duration. To get a 2-minute clip under 10 MB: 10 MB × 8 bits ÷ 120 s ≈ 700 kbps, minus audio, minus a safety margin for container overhead. For images there is no duration, so the lab binary-searches the quality setting. Each encode halves the range.', 'r-discord', 'Why aim for 94% of the limit instead of 100%?', 'Encoders hit an average bitrate, not an exact one, and MP4 adds headers and an index. The lab checks the result and retries with a smaller budget if it overshoots.'],
+];
+function renderLearn() {
+  $('#view-learn').innerHTML = `<h2>What is happening under the hood</h2>
+    <p>The ideas behind each converter. Each card links to a converter that demonstrates it. Every conversion also logs its real steps in the <b>Pipeline</b> tab.</p>
+    <div class="concepts">${CONCEPTS.map(([h, p, tool, q, a]) => `<div class="card concept"><h3>${esc(h)}</h3><p>${p}</p>
+      <div class="try">Try it: <button data-tool="${tool}">${esc(TOOLS.find(t => t.id === tool).label)}</button></div>
+      <details class="quiz"><summary>${esc(q)}</summary><div>${a}</div></details></div>`).join('')}</div>
+    <div class="card handmade"><h3>Written by hand in this file (no library)</h3><ul>
+      <li><b>Format sniffing</b>: about 30 magic-number signatures, including walking PNG chunks to detect APNG and reading the ISO-BMFF <code>ftyp</code> brand to tell HEIC, AVIF, MOV, MP4 and M4A apart.</li>
+      <li><b>ZIP writer and reader</b>: local headers, central directory, end record, DOS timestamps and a table-driven <b>CRC-32</b>. DEFLATE uses the browser's built-in <code>CompressionStream</code>.</li>
+      <li><b>TAR writer and reader</b>: ustar headers, octal fields, the header checksum and GNU long names.</li>
+      <li><b>ICO writer</b>: ICONDIR + 16-byte entries wrapping six PNG sizes.</li>
+      <li><b>EPUB packaging</b>: mimetype rules, container.xml, the OPF manifest and spine, and the nav document.</li>
+      <li><b>PDF text reflow</b>: clustering glyph runs into lines and paragraphs.</li>
+      <li><b>DST-aware time-zone math</b> on top of <code>Intl</code>, including detecting nonexistent wall-clock times.</li>
+      <li><b>ffmpeg command builder</b> that explains every flag it passes.</li>
+      <li><b>EXIF reader</b>: JPEG APP1 → TIFF byte order → IFD0 → GPS IFD, used to warn when a photo carries its location.</li>
+      <li><b>Size solver</b>: bitrate from duration for audio and video, binary search on quality for images.</li>
+      <li><b>Agent interface</b>: WebMCP tools, <code>window.convertLab</code>, and a zero-dependency MCP server (stdio JSON-RPC + Chrome DevTools Protocol) in the Claude Code plugin.</li></ul>
+      <p style="font-size:13px;color:var(--color-text-secondary);margin-top:10px">Libraries do the heavy codecs: ffmpeg.wasm (media), pdf.js (PDF rendering), libheif via heic2any (HEIC), mammoth (DOCX), docx.js, jsPDF, html2pdf, ImageTracer and marked. They load only when a converter needs them.</p></div>`;
+}
+function switchView(v) {
+  $$('[data-view]').forEach(b => b.classList.toggle('on', b.dataset.view === v));
+  $('#view-convert').hidden = v !== 'convert'; $('#view-learn').hidden = v !== 'learn';
+  if (v === 'learn') { renderLearn(); try { history.replaceState(null, '', '#learn'); } catch {} }
+  else try { history.replaceState(null, '', '#' + state.tool); } catch {}
+  window.scrollTo(0, 0);
+}
+
+/* ============================================================
+   11. AGENT INTERFACE: one engine, three doors
+   - people: this page
+   - browser agents: WebMCP tools on document.modelContext
+   - local agents (Claude Code and other MCP clients): window.convertLab,
+     driven by the convert-lab plugin's MCP server over the DevTools Protocol
+   ============================================================ */
+const stripHtml = s => String(s ?? '').replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
+const agentLog = []; let agentUnseen = 0, webmcpStatus = 'none', nextId = 1;
+const uploads = new Map(), outputs = new Map();
+async function blobToB64(blob) {
+  const u = new Uint8Array(await blob.arrayBuffer()); let s = '';
+  for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode(...u.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+function b64ToBytes(s) { const bin = atob(String(s).replace(/^data:[^,]*,/, '')); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; }
+const summarizeArgs = a => { try { return JSON.stringify(a, (k, v) => typeof v === 'string' && v.length > 80 ? `${v.slice(0, 24)}… (${v.length} chars)` : v instanceof Blob ? `[${v.name || 'blob'} ${fmtBytes(v.size)}]` : v); } catch { return ''; } };
+const normFmt = f => { const x = String(f || '').toLowerCase().replace(/^\./, ''); return EXT_ALIAS[x] || (x === 'tar.gz' ? 'gz' : x); };
+const normTarget = t => { const x = String(t || '').toLowerCase().replace(/^\./, ''); return { jpeg: 'jpg', 'tar.gz': 'tgz', htm: 'html', markdown: 'md', text: 'txt', word: 'docx' }[x] || x; };
+
+async function resolveInputs(a = {}) {
+  const files = [], list = [...(a.files || []), ...(a.file ? [a.file] : [])];
+  if (a.fileBase64) list.push({ name: a.fileName || 'input', base64: a.fileBase64 });
+  if (a.url) list.push({ url: a.url, name: a.fileName });
+  for (const [i, x0] of list.entries()) {
+    const x = typeof x0 === 'string' ? { url: x0 } : x0;
+    if (x instanceof Blob) { files.push(x instanceof File ? x : new File([x], `input-${i}`, { type: x.type })); continue; }
+    if (x.uploadId != null) { const u = uploads.get(+x.uploadId); if (!u) throw new Error(`Unknown uploadId ${x.uploadId}`); uploads.delete(+x.uploadId); files.push(new File(u.parts, x.name || u.name)); continue; }
+    const name = x.name || (x.url ? decodeURIComponent(new URL(x.url, location.href).pathname.split('/').pop() || 'download') : `input-${i}`);
+    if (x.base64) { files.push(new File([b64ToBytes(x.base64)], name)); continue; }
+    if (x.url) {
+      let r; try { r = await fetch(x.url); } catch { throw new Error(`Could not fetch ${x.url}. The site may block cross-origin requests (CORS); pass the bytes as base64 instead.`); }
+      if (!r.ok) throw new Error(`Fetching ${x.url} failed: HTTP ${r.status}`);
+      files.push(new File([await r.blob()], name)); continue;
+    }
+    throw new Error('Each file needs base64, url, or uploadId.');
+  }
+  if (a.loadedFileIndex != null) {
+    const idx = a.loadedFileIndex === 'all' ? state.items.map((_, i) => i) : [].concat(a.loadedFileIndex);
+    for (const i of idx) { const it = state.items[+i]; if (!it) throw new Error(`No loaded file at index ${i}; ${state.items.length} file(s) are on the page.`); files.push(it.file); }
+  }
+  if (!files.length) throw new Error('No input. Pass files: [{name, base64}] or [{url}], or loadedFileIndex to use a file the person added to the page.');
+  return Promise.all(files.map(makeItem));
+}
+function engineFor(f, t) {
+  const fam = FAMILY[f];
+  if (['zip', 'tar', 'tgz'].includes(t)) return 'hand-written ZIP/TAR writer + CompressionStream';
+  if (fam === 'image' && t === 'pdf') return 'canvas → jsPDF';
+  if (fam === 'image' && t === 'svg') return 'canvas → ImageTracer (vector tracing)';
+  if (fam === 'image' && t === 'ico') return 'canvas → hand-written ICO writer';
+  if (fam === 'image' && ['png', 'jpg', 'webp'].includes(t)) return (f === 'heic' ? 'libheif (wasm)' : 'browser image decoder') + ' → canvas encoder';
+  if (['image', 'video', 'audio'].includes(fam)) return 'ffmpeg.wasm';
+  if (fam === 'pdf') return ['jpg', 'png'].includes(t) ? 'pdf.js render → canvas' : 'pdf.js text layer → paragraph rebuild';
+  if (fam === 'docx') return 'mammoth (DOCX → HTML)' + (t === 'pdf' ? ' → html2pdf' : '');
+  if (fam === 'epub') return 'hand-written ZIP reader → spine XHTML' + (t === 'pdf' ? ' → html2pdf' : '');
+  if (fam === 'text') return 'marked / HTML' + (t === 'docx' ? ' → docx.js' : t === 'pdf' ? ' → html2pdf' : '');
+  return 'none';
+}
+const UNIT_ALIAS = { c: '°C', celsius: '°C', f: '°F', fahrenheit: '°F', kelvin: 'K', meter: 'm', meters: 'm', metre: 'm', kilometer: 'km', kilometers: 'km', mile: 'mi', miles: 'mi', inch: 'in', inches: 'in', foot: 'ft', feet: 'ft', yard: 'yd', yards: 'yd', pound: 'lb', pounds: 'lb', lbs: 'lb', ounce: 'oz', ounces: 'oz', gram: 'g', grams: 'g', kilogram: 'kg', kilograms: 'kg', liter: 'L', liters: 'L', litre: 'L', gallons: 'gallon', kph: 'km/h', kmh: 'km/h', knots: 'knot', bytes: 'byte', b: 'byte', seconds: 's', sec: 's', minutes: 'min', hours: 'hour', h: 'hour', days: 'day', weeks: 'week' };
+
+const API = {
+  version: '1.1.0',
+  async listConversions({ from } = {}) {
+    const f = from ? normFmt(from) : null;
+    return {
+      ...(f ? { from: f, family: FAMILY[f] || 'unknown', targets: FAMILY[f] ? reachable(f, ANY_TOOL) : [] }
+        : { families: Object.fromEntries(['image', 'video', 'audio', 'pdf', 'docx', 'epub', 'text', 'archive'].map(fam => { const fm = Object.keys(FAMILY).filter(k => FAMILY[k] === fam); return [fam, { inputs: fm, targets: [...new Set(fm.flatMap(x => reachable(x, ANY_TOOL)))] }]; })) }),
+      options: OPTS.map(o => ({ key: o.k, label: o.label, ...(o.hint ? { hint: o.hint } : {}), ...(o.choices ? { choices: o.choices.map(c => Array.isArray(c) ? c[0] : c) } : {}), default: o.def })),
+      recipes: RECIPES.filter(r => r.id !== 'r-custom').map(r => ({ name: r.label, recipe: r.recipe, why: r.why, link: `${location.origin}${location.pathname}#recipe=${encodeURIComponent(r.recipe)}` })),
+      recipeSyntax: 'target[:key=value,key=value][|next step]  e.g. "mp4:maxsize=10MB,width=1280|gif:fps=12"',
+      privacy: 'Everything runs inside the browser tab. Files are never uploaded to a server.',
+    };
+  },
+  async inspect(a = {}) {
+    const items = await resolveInputs(a);
+    return { files: items.map(it => {
+      const e = normFmt(extOf(it.file.name)), [o, l] = it.info.sig;
+      return { name: it.file.name, size: it.file.size, format: it.info.fmt, label: FMT[it.info.fmt], family: FAMILY[it.info.fmt] || 'unknown',
+        signature: l ? { offset: o, bytes: [...it.head.subarray(o, o + Math.min(l, 16))].map(hex2).join(' ') } : null, why: stripHtml(it.info.why),
+        extensionMismatch: !!(e && it.info.fmt !== 'unknown' && e !== it.info.fmt && !(e === 'png' && it.info.fmt === 'apng')),
+        metadata: it.exif || null, privacyWarning: it.exif?.gps ? `Contains its GPS location (${it.exif.gps.lat}, ${it.exif.gps.lon}). Converting with Convert Lab strips it.` : null,
+        canConvertTo: reachable(it.info.fmt, ANY_TOOL) };
+    }) };
+  },
+  async plan({ from, to, options = {}, recipe } = {}) {
+    let fmt = normFmt(from);
+    if (!fmt) throw new Error('Pass "from": the input format, e.g. "mov".');
+    const steps = recipe ? parseRecipe(recipe) : [{ to: normTarget(to), opts: options }];
+    const out = [];
+    for (const s of steps) {
+      const can = reachable(fmt, ANY_TOOL);
+      if (!can.includes(s.to) && !['zip', 'tar', 'tgz'].includes(s.to)) throw new Error(`No route from ${fmt} to ${s.to}. From ${fmt} you can reach: ${can.join(', ') || 'nothing'}.`);
+      const o = { ...defaultOpts(), ...s.opts };
+      const step = { from: fmt, to: s.to, engine: engineFor(fmt, s.to), expectation: SIZE_WHY(fmt, s.to, o) };
+      if (step.engine === 'ffmpeg.wasm') {
+        const p = ffPlan('input.' + fmt, 'output.' + s.to, fmt, s.to, o);
+        step.ffmpeg = { command: 'ffmpeg ' + p.args.map(x => /[\s;\[\]]/.test(x) ? `"${x}"` : x).join(' '), flags: p.explain.map(([flag, why]) => ({ flag, why: stripHtml(why) })) };
+        if (parseSize(o.maxsize)) step.note = 'With maxsize, the bitrate is solved at run time from the duration: bitrate = size × 8 ÷ seconds.';
+      }
+      out.push(step);
+      fmt = s.to === 'tgz' ? 'gz' : s.to;
+    }
+    return { steps: out };
+  },
+  async convert(a = {}, via = 'JS API') {
+    const items = await resolveInputs(a);
+    const steps = a.recipe ? parseRecipe(a.recipe) : [{ to: normTarget(a.to), opts: a.options || {} }];
+    if (!steps[0].to) throw new Error('Pass "to" (e.g. "mp4") or a "recipe".');
+    for (const k of Object.keys(steps[0].opts)) if (!OPT_KEYS().includes(k)) throw new Error(`Unknown option "${k}". Options: ${OPT_KEYS().join(', ')}`);
+    pipes = []; renderPipeline();
+    const t0 = performance.now();
+    const results = await runRecipe(items, steps);
+    if (a.showInPage !== false && !['unit', 'time'].includes(state.tool)) { try { renderResults(results, items, steps.at(-1).to, { ...defaultOpts(), ...steps.at(-1).opts }, t0, null, via); } catch {} }
+    const limit = a.maxReturnBytes ?? 15 * 1048576, outs = [];
+    for (const r of results) {
+      if (r.error) { outs.push({ error: r.error.message, from: r.from?.file.name }); continue; }
+      const id = nextId++; outputs.set(id, r.blob);
+      const o = { outputId: id, name: r.name, mime: r.blob.type || 'application/octet-stream', size: r.blob.size, from: r.from?.file.name };
+      if (a.returnData !== false && r.blob.size <= limit) o.base64 = await blobToB64(r.blob);
+      else o.note = 'Not inlined. Read it with readOutput({outputId, offset, length}) or download it from the page.';
+      outs.push(o);
+    }
+    return { ok: outs.some(o => !o.error), outputs: outs, ms: Math.round(performance.now() - t0),
+      steps: pipes.flatMap(p => p.steps.map(s => `${p.title}: ${s.title}${s.ms != null ? ` (${Math.round(s.ms)} ms)` : ''}`)) };
+  },
+  units({ value, from, to } = {}) {
+    const v = +value;
+    if (!isFinite(v)) throw new Error('"value" must be a number.');
+    const norm = n => UNIT_ALIAS[String(n).toLowerCase()] || n;
+    for (const [cat, C] of Object.entries(UNITS)) {
+      const find = n => Object.keys(C.u).find(k => k.toLowerCase() === String(norm(n)).toLowerCase());
+      const f = find(from), t = find(to);
+      if (!f || !t) continue;
+      const base = C.affine ? C.u[f][0](v) : v * C.u[f], r = C.affine ? C.u[t][1](base) : base / C.u[t];
+      return { category: cat, value: v, from: f, to: t, result: +r.toPrecision(12), method: C.affine ? `affine: ${f} → kelvin → ${t}` : `${v} × ${C.u[f]} (${f}→${C.base}) ÷ ${C.u[t]} (${t}→${C.base})` };
+    }
+    throw new Error(`Unknown unit pair "${from}" → "${to}". Units by category: ${Object.entries(UNITS).map(([c, C]) => `${c}: ${Object.keys(C.u).join(', ')}`).join(' | ')}`);
+  },
+  time({ datetime, zone = 'UTC', toZones, timestamp } = {}) {
+    const okZone = z => { try { new Intl.DateTimeFormat('en-US', { timeZone: z }); return true; } catch { return false; } };
+    let date, warning;
+    if (timestamp != null && timestamp !== '') { const n = +timestamp; if (!isFinite(n)) throw new Error('"timestamp" must be a number'); date = new Date(Math.abs(n) >= 1e12 ? n : n * 1000); }
+    else if (datetime) {
+      if (!okZone(zone)) throw new Error(`Unknown time zone "${zone}". Use an IANA name like "America/New_York".`);
+      const m = String(datetime).match(/^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2})/);
+      if (!m) throw new Error('"datetime" must look like 2026-07-01T09:00 (wall-clock time in "zone").');
+      const r = wallToInstant(`${m[1]}T${m[2]}`, zone); date = r.date;
+      if (r.gap) warning = 'That wall-clock time does not exist in this zone (clocks jumped forward for daylight saving), so it was moved forward by the gap.';
+      if (r.ambiguous) warning = 'That wall-clock time happens twice in this zone (clocks fell back), so the first occurrence was used.';
+    } else date = new Date();
+    const zs = (toZones?.length ? toZones : ['UTC', localZone]).filter((z, i, a) => a.indexOf(z) === i);
+    const bad = zs.filter(z => !okZone(z)); if (bad.length) throw new Error(`Unknown time zone(s): ${bad.join(', ')}`);
+    return { utc: date.toISOString(), unix: Math.floor(date.getTime() / 1000), ...(warning ? { warning } : {}),
+      zones: zs.map(z => ({ zone: z, local: new Intl.DateTimeFormat('sv-SE', { timeZone: z, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(date), offset: offStr(zoneOffsetMin(z, date)).replace('−', '-'), daylightSaving: isDst(z, date) })) };
+  },
+  // Chunked transfer for big files (used by the MCP plugin over the DevTools Protocol)
+  beginUpload({ name = 'input', size = 0 } = {}) { const id = nextId++; uploads.set(id, { name, size, parts: [] }); return { uploadId: id }; },
+  uploadChunk({ uploadId, base64 } = {}) { const u = uploads.get(+uploadId); if (!u) throw new Error('Unknown uploadId'); u.parts.push(b64ToBytes(base64)); return { received: u.parts.reduce((a, p) => a + p.length, 0) }; },
+  async readOutput({ outputId, offset = 0, length = 4194304 } = {}) { const b = outputs.get(+outputId); if (!b) throw new Error('Unknown outputId'); const part = b.slice(offset, offset + length); return { base64: await blobToB64(part), offset, length: part.size, total: b.size, done: offset + part.size >= b.size }; },
+  releaseOutput({ outputId } = {}) { return { released: outputs.delete(+outputId) }; },
+};
+const QUIET = ['beginUpload', 'uploadChunk', 'readOutput', 'releaseOutput'];
+function makeCaller(via) {
+  const c = {};
+  for (const [k, fn] of Object.entries(API)) {
+    if (typeof fn !== 'function') { c[k] = fn; continue; }
+    c[k] = async (args = {}) => {
+      const t0 = performance.now();
+      try { const r = await (k === 'convert' ? API.convert(args, via) : fn.call(API, args)); if (!QUIET.includes(k)) logAgent(via, k, args, true, performance.now() - t0, k === 'convert' ? r.outputs.map(o => o.error ? `✗ ${o.error}` : `${o.name} ${fmtBytes(o.size)}`).join(', ') : ''); return r; }
+      catch (e) { logAgent(via, k, args, false, performance.now() - t0, e.message); throw e; }
+    };
+  }
+  return c;
+}
+function logAgent(via, tool, args, ok, ms, note) {
+  agentLog.unshift({ at: new Date(), via, tool, args: summarizeArgs(args), ok, ms, note });
+  if ($('#hood-agents').hidden) agentUnseen++;
+  renderAgents();
+}
+
+const fileProps = {
+  files: { type: 'array', description: 'Files to process. Each item is {name, base64} or {url} (the page fetches the URL, so CORS rules apply).', items: { type: 'object', properties: { name: { type: 'string' }, base64: { type: 'string', description: 'File bytes, base64-encoded' }, url: { type: 'string' } } } },
+  loadedFileIndex: { description: 'Use files the person already added to the page: a 0-based index, or "all".', anyOf: [{ type: 'integer' }, { type: 'string', enum: ['all'] }] },
+};
+const WEBMCP = [
+  { name: 'list_conversions', description: 'List what Convert Lab can convert: input formats, reachable targets, options (maxsize, width, quality, start, duration, ...), and ready-made recipes with share links. Optionally filter by one input format. Runs locally in the browser.', inputSchema: { type: 'object', properties: { from: { type: 'string', description: 'Input format such as "heic", "mov" or "pdf"' } } }, annotations: { readOnlyHint: true }, call: (c, a) => c.listConversions(a) },
+  { name: 'inspect_file', description: 'Identify files by their signature bytes rather than their extension. Reports the real format, extension mismatches, photo metadata such as camera and GPS location, and what each file can be converted to.', inputSchema: { type: 'object', properties: { ...fileProps } }, annotations: { readOnlyHint: true }, call: (c, a) => c.inspect(a) },
+  { name: 'plan_conversion', description: 'Dry run: explain how a conversion or recipe would run, without running it. Returns the engine for each step, the exact ffmpeg command with every flag explained (for audio and video), and whether the output will likely be larger or smaller, and why.', inputSchema: { type: 'object', properties: { from: { type: 'string', description: 'Input format, e.g. "mov"' }, to: { type: 'string', description: 'Target format, e.g. "mp4"' }, options: { type: 'object', description: 'Option keys from list_conversions' }, recipe: { type: 'string', description: 'Multi-step pipeline instead of "to", e.g. "mp4:maxsize=10MB|gif:width=480"' } }, required: ['from'] }, annotations: { readOnlyHint: true }, call: (c, a) => c.plan(a) },
+  { name: 'convert_file', description: 'Convert files locally in the browser and return the results as base64. Nothing is uploaded. Use "to" for one step or "recipe" for a pipeline. Useful options: maxsize ("10MB" fits video, audio or images under a size), width, quality, start, duration, fps, bitrate, copy (remux without re-encoding), dpi and pages (PDF). The results also appear on the page so the person can download them.', inputSchema: { type: 'object', properties: { ...fileProps, to: { type: 'string', description: 'Target format, e.g. "mp4", "jpg", "pdf", "mp3", "gif", "zip"' }, options: { type: 'object', description: 'Option keys from list_conversions' }, recipe: { type: 'string', description: 'Pipeline, e.g. "jpg:width=1800|pdf:page=a4"' }, returnData: { type: 'boolean', description: 'false skips base64 in the reply; files still appear on the page' } } }, annotations: {}, call: (c, a) => c.convert(a) },
+  { name: 'convert_units', description: 'Convert a value between units of length, mass, volume, area, speed, digital storage (KB vs KiB), time, energy, or temperature.', inputSchema: { type: 'object', properties: { value: { type: 'number' }, from: { type: 'string', description: 'e.g. "mi", "lb", "°F", "GiB"' }, to: { type: 'string' } }, required: ['value', 'from', 'to'] }, annotations: { readOnlyHint: true }, call: (c, a) => c.units(a) },
+  { name: 'convert_time', description: 'Convert a wall-clock time between IANA time zones (DST-aware, flags nonexistent times), or turn a Unix timestamp (seconds or milliseconds) into dates.', inputSchema: { type: 'object', properties: { datetime: { type: 'string', description: 'Wall-clock time like 2026-07-01T09:00' }, zone: { type: 'string', description: 'IANA zone of datetime, e.g. America/New_York' }, toZones: { type: 'array', items: { type: 'string' } }, timestamp: { type: 'number', description: 'Unix time in seconds or milliseconds' } } }, annotations: { readOnlyHint: true }, call: (c, a) => c.time(a) },
+];
+async function registerWebMCP() {
+  const mc = document.modelContext || navigator.modelContext;
+  if (!mc) return;
+  const caller = makeCaller('WebMCP agent');
+  const def = d => ({ name: d.name, description: d.description, inputSchema: d.inputSchema, annotations: d.annotations,
+    execute: async args => ({ content: [{ type: 'text', text: JSON.stringify(await d.call(caller, args || {})) }] }) });
+  try {
+    if (mc.registerTool) for (const d of WEBMCP) await mc.registerTool(def(d));
+    else if (mc.provideContext) await mc.provideContext({ tools: WEBMCP.map(def) });
+    else return;
+    webmcpStatus = document.modelContext ? 'document.modelContext' : 'navigator.modelContext';
+  } catch (e) { webmcpStatus = 'error: ' + e.message; }
+  renderAgents();
+}
+function renderAgents() {
+  const el = $('#hood-agents'), cnt = $('#agentCount');
+  if (!el) return;
+  if (!el.hidden) agentUnseen = 0;
+  cnt.hidden = !agentUnseen; cnt.textContent = agentUnseen;
+  if (el.hidden) return;
+  const live = webmcpStatus.includes('modelContext');
+  el.innerHTML = `
+    <div class="agent-status ${live ? 'live' : ''}">${live ? `<b>WebMCP is on.</b> ${WEBMCP.length} tools are registered on <code>${webmcpStatus}</code>, so a browser agent can call them directly instead of clicking around.` : `<b>This browser does not expose WebMCP yet.</b> Agents can still call <code>window.convertLab</code>, or use the Claude Code plugin below.${webmcpStatus.startsWith('error') ? ' ' + esc(webmcpStatus) : ''}`}</div>
+    <h5>Calls from agents</h5>
+    ${agentLog.length ? `<table class="flags calls">${agentLog.slice(0, 30).map(r => `<tr><td>${r.at.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</td><td><b>${esc(r.tool)}</b> · ${esc(r.via)} · <span class="${r.ok ? '' : 'bad'}">${r.ok ? 'ok' : 'failed'}</span> · ${Math.round(r.ms)} ms<br><span style="color:var(--color-text-secondary)">${esc(r.note || r.args)}</span></td></tr>`).join('')}</table>`
+      : '<p class="empty">No agent calls yet. Every call an agent makes shows up here, so you can see exactly what it did with your files.</p>'}
+    <button class="btn ghost" id="demoAgent" style="margin:6px 0 4px">Simulate an agent call</button>
+    <h5>Tools agents can call</h5>
+    ${WEBMCP.map(d => `<div class="tool-row"><code>${d.name}</code><span class="hint-pill">${d.annotations.readOnlyHint ? 'read-only' : 'creates files'}</span><p>${esc(d.description)}</p></div>`).join('')}
+    <h5>From a script or the console</h5>
+    <pre class="snippet">await convertLab.convert({
+  files: [{ url: '/clip.mov' }],
+  recipe: 'mp4:maxsize=10MB|gif:width=480'
+})</pre>
+    <h5>Claude Code plugin</h5>
+    <p>Local agents get the same engine for files on disk. The plugin's MCP server opens this page in headless Chrome or Edge and calls <code>window.convertLab</code>. It has no npm dependencies.</p>
+    <pre class="snippet">/plugin marketplace add vathuluri/convert-lab
+/plugin install convert-lab@vijay-tools</pre>
+    <p><a href="convert-lab.llms.md">Agent guide (Markdown)</a></p>`;
+  $('#demoAgent').onclick = async () => {
+    const c = makeCaller('Demo agent');
+    await c.listConversions({ from: 'heic' });
+    await c.units({ value: 26.2, from: 'miles', to: 'km' });
+    await c.time({ datetime: '2026-07-01T09:00', zone: 'America/New_York', toZones: ['Europe/London', 'Asia/Kolkata'] });
+    if (state.items.length) await c.inspect({ loadedFileIndex: state.sel });
+  };
+}
+// registerWebMCP is public: an extension that injects modelContext after page load can call it.
+window.convertLab = Object.assign(makeCaller('JS API'), { as: makeCaller, ready: true, tools: WEBMCP.map(({ call, ...d }) => d), registerWebMCP });
+registerWebMCP();
+setTimeout(() => { if (webmcpStatus === 'none') registerWebMCP(); }, 2000); // late-injected polyfills
+window.dispatchEvent(new Event('convertlab:ready'));
+
+/* ---------- light / dark / system ---------- */
+function setTheme(t) {
+  if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+  else delete document.documentElement.dataset.theme;
+  try { t === 'system' ? localStorage.removeItem('convert-lab-theme') : localStorage.setItem('convert-lab-theme', t); } catch {}
+  const cur = document.documentElement.dataset.theme || 'system';
+  $$('[data-theme-set]').forEach(b => { const on = b.dataset.themeSet === cur; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); });
+}
+$$('[data-theme-set]').forEach(b => b.addEventListener('click', () => setTheme(b.dataset.themeSet)));
+setTheme(document.documentElement.dataset.theme || 'system');
+
+/* ---------- boot ---------- */
+const hash = location.hash.slice(1);
+// #recipe=<pipeline> opens the recipe builder with that pipeline: the share-link format
+function openRecipeLink(h) {
+  if (!h.startsWith('recipe=')) return false;
+  let r; try { r = decodeURIComponent(h.slice(7)); } catch { return false; }
+  const known = RECIPES.find(x => x.recipe === r);
+  state.tool = known ? known.id : 'r-custom'; state.recipeFor = state.tool; state.recipeStr = r;
+  return true;
+}
+if (!openRecipeLink(hash) && TOOLS.some(t => t.id === hash)) state.tool = hash;
+renderNav(); renderWork(); renderInspect(); renderPipeline();
+if (hash === 'learn') switchView('learn');
+window.addEventListener('hashchange', () => {
+  const h = location.hash.slice(1);
+  if (h === 'learn') switchView('learn');
+  else if (openRecipeLink(h)) { renderNav(); renderWork(); renderInspect(); switchView('convert'); }
+  else if (TOOLS.some(t => t.id === h) && h !== state.tool) { pickTool(h); switchView('convert'); }
+});
+window.__lab = { sniff, readExif, parseRecipe, zipWrite, zipRead, tarWrite, tarRead, crc32, wallToInstant, zoneOffsetMin, state };
+</script>
+</body>
+</html>

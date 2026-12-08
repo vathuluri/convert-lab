@@ -1,0 +1,13 @@
+{
+  "name": "convert-lab",
+  "version": "1.0.0",
+  "description": "Convert local files (video, audio, images including HEIC, PDF, Word, EPUB, GIF, archives) without uploading them. Fits videos and images under a size, strips photo GPS, and explains every ffmpeg flag. Uses the Convert Lab engine in a local headless browser.",
+  "author": {
+    "name": "Vijay Athuluri",
+    "url": "https://vijayathuluri.netlify.app"
+  },
+  "homepage": "https://vijayathuluri.netlify.app/portfolioprojects/convert-lab.html",
+  "repository": "https://github.com/vathuluri/convert-lab",
+  "license": "MIT",
+  "keywords": ["convert", "ffmpeg", "video", "heic", "pdf", "gif", "mcp", "privacy"]
+}
