@@ -125,12 +125,23 @@ select.input{cursor:pointer}
 .err{background:var(--color-error-muted);color:var(--color-on-error-muted);border-color:transparent;white-space:pre-wrap;font-family:var(--font-family-code);font-size:12px}
 .sheets{display:flex;flex-wrap:wrap;gap:16px;margin-top:20px}
 .sheet{position:relative;width:min(240px,100%);background:#fff;border:1px solid var(--color-border);box-shadow:0 1px 5px rgba(0,0,0,.14);border-radius:2px;overflow:hidden}
-.sheet .cell{position:absolute;outline:1px dashed #c4c4c4;overflow:hidden}
-.sheet .ph{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);overflow:hidden}
+.sheet .cell{position:absolute;overflow:hidden}
+.sheet .cell.guide{outline:1px dashed #c4c4c4}
+.sheet .cell.framed{background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.4)}
+.sheet .ph{position:absolute;transform:translate(-50%,-50%);overflow:hidden}
 .sheet .ph img{position:absolute;left:50%;top:50%;max-width:none}
 .sheet .dpi{position:absolute;left:3px;bottom:3px;font-size:10px;line-height:14px;padding:0 6px;border-radius:8px;background:rgba(0,0,0,.68);color:#fff}
 .sheet .dpi.low{background:#b45309}
 .sheet .none{position:absolute;inset:0;display:grid;place-items:center;text-align:center;font-size:10px;color:#777;padding:4px}
+.stylepick{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px}
+.stylebtn{display:flex;flex-direction:column;align-items:center;gap:6px;width:92px;padding:10px 4px 7px;border:1px solid var(--color-border);border-radius:var(--radius-element);background:transparent;color:var(--color-text-secondary);font:inherit;font-size:12px;line-height:15px;cursor:pointer}
+.stylebtn:hover{border-color:var(--color-border-emphasized)}
+.stylebtn.on{border-color:var(--color-text-primary);color:var(--color-text-primary);box-shadow:inset 0 0 0 1px var(--color-text-primary)}
+.stylebtn *{pointer-events:none}
+.mini{position:relative;display:block;width:42px;background:#fff;border:1px solid #b9b9b9;overflow:hidden}
+.mini i{position:absolute;background:#8d99a6}
+.mini i.f{outline:1.5px solid #fff;box-shadow:0 0 0 2px rgba(0,0,0,.25)}
+.sheet-tools{margin-top:12px}
 .sheet-cap{margin-top:10px;font-size:13px;line-height:19px;color:var(--color-text-secondary)}
 .verdict{margin-top:12px;padding:10px 14px;border-radius:var(--radius-element);background:var(--color-success-muted);color:var(--color-on-success-muted);font-size:14px}
 .verdict.miss{background:var(--color-warning-muted);color:var(--color-on-warning-muted)}
@@ -573,7 +584,7 @@ const IDEAS = {
   docs: '<b>DOCX and EPUB are ZIP files.</b> DOCX holds XML (<code>word/document.xml</code>) and EPUB holds XHTML pages plus a manifest. The ZIP reader here is written by hand and lists every entry in the Pipeline tab.',
   gif: '<b>GIF allows only 256 colors per frame and stores every frame as a separate image.</b> Video codecs store mostly the changes between frames. That is why a 2 MB MP4 can become a 20 MB GIF. ffmpeg builds a custom palette from your clip to get the best 256 colors.',
   archive: '<b>ZIP compresses each file on its own, so you can open one file without reading the rest. TAR.GZ compresses everything as one stream</b>, which usually gives a better ratio but no random access. Both formats are written by hand here: the headers, CRC-32 and directory structure.',
-  print: '<b>Several photos, one page.</b> Add your photos and they are arranged on a single A4 sheet, which you can save as a PDF or as one JPG or PNG image. <b>Paper is measured in millimetres and photos in pixels. DPI connects the two.</b> A4 is 210 × 297 mm, which is 2480 × 3508 pixels at 300 dots per inch. Each photo in the preview shows the DPI it will really print at. Under about 150 it starts to look soft on paper.',
+  print: '<b>Several photos, one page.</b> Add your photos, pick a layout style, and save the sheet as a PDF or as one JPG or PNG image. Shuffle gives another arrangement of the same style. <b>Paper is measured in millimetres and photos in pixels. DPI connects the two.</b> A4 is 210 × 297 mm, which is 2480 × 3508 pixels at 300 dots per inch. Each photo in the preview shows the DPI it will really print at. Under about 150 it starts to look soft on paper.',
   unit: '<b>Convert through one base unit.</b> Each unit stores one factor to the base, so n units need n factors instead of n² formulas. Temperature is the exception: it is an <i>affine</i> conversion (scale <i>and</i> offset).',
   time: '<b>A time zone is a set of rules, not a fixed offset.</b> America/New_York is −05:00 or −04:00 depending on the date. Converting a wall-clock time means asking the IANA tz database which offset applied at that moment.',
 };
@@ -941,33 +952,120 @@ function sheetPlace(iw, ih, g, o) {
   const k = o.fit === 'fill' ? Math.max(g.cw / w0, g.ch / h0) : Math.min(g.cw / w0, g.ch / h0);
   return { rot, k, w: Math.min(g.cw, w0 * k), h: Math.min(g.ch, h0 * k), dpi: 25.4 / k };
 }
-async function photoSheet(items, o, P, target = 'pdf') {
-  const asImg = target !== 'pdf', g = sheetGeom(o), fmt = [g.pw, g.ph], orient = g.land ? 'l' : 'p', px = mm => Math.round(mm / 25.4 * 300);
-  let doc, page, pctx; const out = [], pagesN = Math.ceil(items.length / g.n);
-  const newPage = () => { page = document.createElement('canvas'); page.width = px(g.pw); page.height = px(g.ph); pctx = page.getContext('2d'); pctx.fillStyle = '#fff'; pctx.fillRect(0, 0, page.width, page.height); pctx.imageSmoothingQuality = 'high'; };
-  const endPage = async () => { out.push({ name: `photo-sheet-${o.paper === 'letter' ? 'letter' : 'a4'}${pagesN > 1 ? '-' + (out.length + 1) : ''}.${target}`, blob: await canvasBlob(page, MIME[target], (+o.quality || 92) / 100) }); };
-  if (asImg) { newPage(); P.note(`Page image: ${page.width} × ${page.height} px`, `${g.pw} × ${g.ph} mm at 300 dots per inch. One ${target.toUpperCase()} per page, so it prints at exact size from any photo app.`); }
-  else { await P.time('Loaded jsPDF', '', () => loadScript('jspdf')); doc = new window.jspdf.jsPDF({ unit: 'mm', format: fmt, orientation: orient }); }
-  P.note(`${g.paper} ${g.land ? 'landscape' : 'portrait'}: ${g.pw} × ${g.ph} mm`, `${g.n} photo${g.n > 1 ? 's' : ''} per page in a ${g.cols} × ${g.rows} grid. With a ${g.m} mm margin${g.gap ? ' and a ' + g.gap + ' mm gap' : ''}, each photo gets up to <b>${g.cw.toFixed(0)} × ${g.ch.toFixed(0)} mm</b>.`);
-  let soft = 0;
-  for (const [i, it] of items.entries()) {
-    if (i && i % g.n === 0) { if (asImg) { await endPage(); newPage(); } else doc.addPage(fmt, orient); }
-    const c = await toCanvas(it, new Pipe(it.file.name + ' → sheet'), o, { bg: '#ffffff', maxW: 0 });
-    const p = sheetPlace(c.width, c.height, g, o), slot = i % g.n;
-    // Never invent pixels: render at 300 DPI, or at the photo's own resolution when it has fewer.
-    const s = Math.min(1, (300 / 25.4) * p.k), t = document.createElement('canvas');
-    t.width = Math.max(1, Math.round(p.w / p.k * s)); t.height = Math.max(1, Math.round(p.h / p.k * s));
-    const x = t.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, t.width, t.height); x.imageSmoothingQuality = 'high';
-    x.translate(t.width / 2, t.height / 2); if (p.rot) x.rotate(Math.PI / 2); x.scale(s, s); x.drawImage(c, -c.width / 2, -c.height / 2);
-    const X = g.m + (slot % g.cols) * (g.cw + g.gap) + (g.cw - p.w) / 2, Y = g.m + Math.floor(slot / g.cols) * (g.ch + g.gap) + (g.ch - p.h) / 2;
-    if (asImg) pctx.drawImage(t, px(X), px(Y), px(p.w), px(p.h)); else doc.addImage(t.toDataURL('image/jpeg', 0.92), 'JPEG', X, Y, p.w, p.h);
-    if (p.dpi < 150) soft++;
-    P.note(`${esc(it.file.name)}: ${p.w.toFixed(0)} × ${p.h.toFixed(0)} mm at ${Math.round(p.dpi)} DPI`, `${c.width} × ${c.height} px spread over ${(p.w / 25.4).toFixed(1)} × ${(p.h / 25.4).toFixed(1)} inches${p.rot ? ', turned 90° to fit' : ''}${o.fit === 'fill' ? ', edges cropped to fill the space' : ''}. ${p.dpi >= 300 ? 'More than the printer can use, so it was scaled down to 300 DPI.' : p.dpi >= 150 ? 'Enough for a clean print.' : 'Under 150 DPI: this will look soft. Use more photos per page or a larger original.'}`);
+const SHEET_STYLES = [['grid', 'Even grid'], ['hero', 'One big'], ['mosaic', 'Mosaic'], ['natural', 'No cropping'], ['polaroid', 'Instant frames'], ['scatter', 'Scattered']];
+// Small seeded random generator (mulberry32), so the preview and the final file get the same "random" layout.
+function rng(seed) { let a = seed >>> 0; return () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const SHEET_GRID = { 1: [1, 1], 2: [1, 2], 3: [1, 3], 4: [2, 2], 6: [2, 3], 8: [2, 4], 9: [3, 3], 12: [3, 4] };
+const gridFor = (n, land) => { const [c, r] = SHEET_GRID[autoSheet(n)]; return land ? [r, c] : [c, r]; };
+const cellsOf = (X, Y, W, H, cols, rows, gap, n) => { const cw = (W - gap * (cols - 1)) / cols, ch = (H - gap * (rows - 1)) / rows; return Array.from({ length: n }, (_, i) => ({ x: X + (i % cols) * (cw + gap), y: Y + Math.floor(i / cols) * (ch + gap), w: cw, h: ch, rot: 0 })); };
+// k boxes in `lines` bands; each band is split evenly, so a short last band gets wider boxes instead of a hole.
+function bands(X, Y, W, H, k, lines, gap, across) {
+  const out = []; let left = k;
+  for (let j = 0; j < lines; j++) {
+    const cnt = Math.ceil(left / (lines - j)); left -= cnt;
+    if (across) { const bh = (H - gap * (lines - 1)) / lines, bw = (W - gap * (cnt - 1)) / cnt; for (let i = 0; i < cnt; i++) out.push({ x: X + i * (bw + gap), y: Y + j * (bh + gap), w: bw, h: bh, rot: 0 }); }
+    else { const bw = (W - gap * (lines - 1)) / lines, bh = (H - gap * (cnt - 1)) / cnt; for (let i = 0; i < cnt; i++) out.push({ x: X + j * (bw + gap), y: Y + i * (bh + gap), w: bw, h: bh, rot: 0 }); }
   }
-  const pages = Math.ceil(items.length / g.n);
-  P.note(`Wrote ${pages} page${pages > 1 ? 's' : ''}`, `${soft ? soft + ' photo(s) are below 150 DPI. ' : ''}When you print, choose <b>Actual size (100%)</b>, not "Fit to page", or the printer rescales the millimetres set here. Pick a photo or best quality paper setting for color.`);
-  if (asImg) { await endPage(); return out; }
-  return [{ name: `photo-sheet-${o.paper === 'letter' ? 'letter' : 'a4'}.pdf`, blob: doc.output('blob') }];
+  return out;
+}
+/* One slot per photo on a page, in millimetres. dims = [[w, h] | null, …] for the photos on this page.
+   A slot is { x, y, w, h, rot (degrees), pad? } where pad is a white frame around the photo. */
+function sheetSlots(g, o, dims, page = 0) {
+  const n = dims.length, style = o.style || 'grid', X = g.m, Y = g.m, W = g.pw - 2 * g.m, H = g.ph - 2 * g.m, gap = 4, seed = Math.max(1, Math.round(+o.seed) || 1);
+  if (style === 'grid' || !n) return cellsOf(X, Y, W, H, g.cols, g.rows, g.gap, g.n);
+  const R = rng(seed * 7919 + page * 104729 + n), asp = dims.map(d => d ? d[0] / d[1] : 1.5);
+  if (style === 'hero') {
+    if (n === 1) return [{ x: X, y: Y, w: W, h: H, rot: 0 }];
+    const k = n - 1, lines = Math.ceil(k / 4), share = lines > 1 ? 0.5 : 0.64, hi = (seed - 1) % n;
+    const big = g.land ? { x: X, y: Y, w: (W - gap) * share, h: H, rot: 0 } : { x: X, y: Y, w: W, h: (H - gap) * share, rot: 0 };
+    const rest = g.land ? bands(X + big.w + gap, Y, W - big.w - gap, H, k, lines, gap, false) : bands(X, Y + big.h + gap, W, H - big.h - gap, k, lines, gap, true);
+    rest.splice(hi, 0, big); return rest;
+  }
+  if (style === 'mosaic') {
+    // Keep cutting the biggest rectangle in two, across its longer side, at a random point near the middle.
+    let rs = [{ x: X, y: Y, w: W, h: H }];
+    while (rs.length < n) {
+      rs.sort((a, b) => b.w * b.h - a.w * a.h); const r = rs.shift(), t = 0.38 + R() * 0.24;
+      if (r.w > r.h) { const w1 = (r.w - gap) * t; rs.push({ x: r.x, y: r.y, w: w1, h: r.h }, { x: r.x + w1 + gap, y: r.y, w: r.w - gap - w1, h: r.h }); }
+      else { const h1 = (r.h - gap) * t; rs.push({ x: r.x, y: r.y, w: r.w, h: h1 }, { x: r.x, y: r.y + h1 + gap, w: r.w, h: r.h - gap - h1 }); }
+    }
+    // Give each photo the free rectangle closest to its own shape, so less gets cropped.
+    const out = [];
+    asp.forEach((a, i) => { let bi = 0, bd = Infinity; rs.forEach((r, j) => { const d = Math.abs(Math.log(r.w / r.h / a)); if (d < bd) { bd = d; bi = j; } }); out[i] = { ...rs.splice(bi, 1)[0], rot: 0 }; });
+    return out;
+  }
+  if (style === 'natural') {
+    // Justified rows: every photo keeps its shape. Try each row count and keep the one that prints the photos largest.
+    const tot = asp.reduce((a, b) => a + b, 0); let best = null;
+    for (let r = 1; r <= n; r++) {
+      const rows = [[]]; let acc = 0;
+      asp.forEach((a, i) => { if (rows.length < r && rows.at(-1).length && acc + a / 2 > tot / r * rows.length) rows.push([]); rows.at(-1).push(i); acc += a; });
+      const hs = rows.map(row => (W - gap * (row.length - 1)) / row.reduce((q, i) => q + asp[i], 0));
+      const sc = Math.min(1, (H - gap * (rows.length - 1)) / hs.reduce((a, b) => a + b, 0));
+      const area = rows.reduce((A, row, j) => A + row.reduce((q, i) => q + asp[i] * hs[j] * hs[j] * sc * sc, 0), 0);
+      if (!best || area > best.area) best = { rows, hs, sc, area };
+    }
+    const out = [], TH = best.hs.reduce((a, b) => a + b * best.sc, 0) + gap * (best.rows.length - 1); let y = Y + (H - TH) / 2;
+    best.rows.forEach((row, j) => { const h = best.hs[j] * best.sc, rw = row.reduce((q, i) => q + asp[i] * h, 0) + gap * (row.length - 1); let x = X + (W - rw) / 2; for (const i of row) { out[i] = { x, y, w: asp[i] * h, h, rot: 0 }; x += asp[i] * h + gap; } y += h + gap; });
+    return out;
+  }
+  const [cols, rows] = gridFor(n, g.land), cells = bands(X, Y, W, H, n, rows, gap, true);
+  if (style === 'polaroid') return cells.map(c => { const fw = Math.min(c.w * 0.9, c.h * 0.9 * 0.82), fh = fw / 0.82, b = fw * 0.06; return { x: c.x + (c.w - fw) / 2, y: c.y + (c.h - fh) / 2, w: fw, h: fh, rot: (R() - 0.5) * 9, pad: { t: b, r: b, l: b, b: fw * 0.2 } }; });
+  // scatter: prints tossed on a table. Bigger than their cell so they overlap, each nudged and tilted.
+  return cells.map((c, i) => {
+    const a = asp[i] >= 1 ? 4 / 3 : 3 / 4, grow = n > 1 ? 1.14 : 0.9, fw = Math.min(c.w * grow, c.h * grow * a), fh = fw / a, b = fw * 0.035;
+    const cx = c.x + c.w / 2 + (R() - 0.5) * c.w * 0.14, cy = c.y + c.h / 2 + (R() - 0.5) * c.h * 0.14;
+    return { x: Math.max(2, Math.min(g.pw - fw - 2, cx - fw / 2)), y: Math.max(2, Math.min(g.ph - fh - 2, cy - fh / 2)), w: fw, h: fh, rot: (R() - 0.5) * 22, pad: { t: b, r: b, b, l: b } };
+  });
+}
+// The photo's place inside one slot: sheetPlace on the slot minus its frame. Only the even grid can leave a photo uncropped or turn it.
+function slotPlace(iw, ih, sl, o) {
+  const f = sl.pad || { t: 0, r: 0, b: 0, l: 0 }, cw = sl.w - f.l - f.r, ch = sl.h - f.t - f.b;
+  return { ...sheetPlace(iw, ih, { cw, ch }, (o.style || 'grid') === 'grid' ? o : { ...o, fit: 'fill', rotate: false }), ox: (f.l - f.r) / 2, oy: (f.t - f.b) / 2 };
+}
+// Draw one slot on a page canvas. K = canvas pixels per millimetre.
+function drawSlot(ctx, K, sl, c, p) {
+  ctx.save(); ctx.translate((sl.x + sl.w / 2) * K, (sl.y + sl.h / 2) * K); ctx.rotate((sl.rot || 0) * Math.PI / 180);
+  if (sl.pad) { ctx.shadowColor = 'rgba(0,0,0,.32)'; ctx.shadowBlur = 3 * K; ctx.shadowOffsetY = K; ctx.fillStyle = '#fff'; ctx.fillRect(-sl.w * K / 2, -sl.h * K / 2, sl.w * K, sl.h * K); ctx.shadowColor = 'transparent'; }
+  ctx.translate(p.ox * K, p.oy * K); ctx.beginPath(); ctx.rect(-p.w * K / 2, -p.h * K / 2, p.w * K, p.h * K); ctx.clip();
+  if (p.rot) ctx.rotate(Math.PI / 2); ctx.scale(p.k * K, p.k * K); ctx.drawImage(c, -c.width / 2, -c.height / 2); ctx.restore();
+}
+const SHEET_BG = { white: '#ffffff', cream: '#f4efe6', black: '#111111' };
+const NOPIPE = { time: (a, b, f) => f(), note() {} };
+async function photoSheet(items, o, P, target = 'pdf') {
+  const g = sheetGeom(o), style = SHEET_STYLES.some(x => x[0] === o.style) ? o.style : 'grid', bg = SHEET_BG[o.bg] || SHEET_BG.white;
+  o = { ...o, style };
+  // Tilted, framed or colored pages are painted on one 300 DPI canvas per page. The plain grid PDF embeds each photo on its own.
+  const asImg = target !== 'pdf', flat = asImg || style !== 'grid' || bg !== SHEET_BG.white, K = 300 / 25.4, fmt = [g.pw, g.ph], orient = g.land ? 'l' : 'p';
+  const pagesN = Math.ceil(items.length / g.n), out = [], paper = o.paper === 'letter' ? 'letter' : 'a4'; let doc, page, ctx, soft = 0;
+  if (!asImg) { await P.time('Loaded jsPDF', '', () => loadScript('jspdf')); doc = new window.jspdf.jsPDF({ unit: 'mm', format: fmt, orientation: orient }); }
+  P.note(`${g.paper} ${g.land ? 'landscape' : 'portrait'}: ${g.pw} × ${g.ph} mm`, `Layout: <b>${esc(SHEET_STYLES.find(x => x[0] === style)[1])}</b>, up to ${g.n} photo${g.n > 1 ? 's' : ''} per page, ${g.m} mm margin.${flat ? ` Each page is painted on a ${Math.round(g.pw * K)} × ${Math.round(g.ph * K)} px canvas, which is the paper size at 300 dots per inch.` : ''}`);
+  for (let pg = 0; pg < pagesN; pg++) {
+    const batch = items.slice(pg * g.n, (pg + 1) * g.n);
+    if (['natural', 'scatter', 'mosaic'].includes(style)) for (const it of batch) if (!it.dim) { const c = await toCanvas(it, NOPIPE, o, { bg: '#ffffff', maxW: 0 }); it.dim = [c.width, c.height]; }
+    const slots = sheetSlots(g, o, batch.map(it => it.dim || null), pg);
+    if (flat) { page = document.createElement('canvas'); page.width = Math.round(g.pw * K); page.height = Math.round(g.ph * K); ctx = page.getContext('2d'); ctx.fillStyle = bg; ctx.fillRect(0, 0, page.width, page.height); ctx.imageSmoothingQuality = 'high'; }
+    if (pg && doc) doc.addPage(fmt, orient);
+    for (const [i, it] of batch.entries()) {
+      const c = await toCanvas(it, new Pipe(it.file.name + ' → sheet'), o, { bg: '#ffffff', maxW: 0 });
+      const sl = slots[i], p = slotPlace(c.width, c.height, sl, o);
+      if (flat) drawSlot(ctx, K, sl, c, p);
+      else {
+        // Never invent pixels: render at 300 DPI, or at the photo's own resolution when it has fewer.
+        const sc = Math.min(1, K * p.k), t = document.createElement('canvas');
+        t.width = Math.max(1, Math.round(p.w / p.k * sc)); t.height = Math.max(1, Math.round(p.h / p.k * sc));
+        const x = t.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, t.width, t.height); x.imageSmoothingQuality = 'high';
+        x.translate(t.width / 2, t.height / 2); if (p.rot) x.rotate(Math.PI / 2); x.scale(sc, sc); x.drawImage(c, -c.width / 2, -c.height / 2);
+        doc.addImage(t.toDataURL('image/jpeg', 0.92), 'JPEG', sl.x + (sl.w - p.w) / 2, sl.y + (sl.h - p.h) / 2, p.w, p.h);
+      }
+      if (p.dpi < 150) soft++;
+      P.note(`${esc(it.file.name)}: ${p.w.toFixed(0)} × ${p.h.toFixed(0)} mm at ${Math.round(p.dpi)} DPI`, `${c.width} × ${c.height} px spread over ${(p.w / 25.4).toFixed(1)} × ${(p.h / 25.4).toFixed(1)} inches${p.rot ? ', turned 90° to fit' : ''}${sl.rot ? `, tilted ${sl.rot.toFixed(0)}°` : ''}. ${p.dpi >= 300 ? 'More than the printer can use, so it was scaled down to 300 DPI.' : p.dpi >= 150 ? 'Enough for a clean print.' : 'Under 150 DPI: this will look soft. Use more photos per page or a larger original.'}`);
+    }
+    if (asImg) out.push({ name: `photo-sheet-${paper}${pagesN > 1 ? '-' + (pg + 1) : ''}.${target}`, blob: await canvasBlob(page, MIME[target], (+o.quality || 92) / 100) });
+    else if (flat) doc.addImage(page.toDataURL('image/jpeg', 0.92), 'JPEG', 0, 0, g.pw, g.ph);
+  }
+  P.note(`Wrote ${pagesN} page${pagesN > 1 ? 's' : ''}`, `${soft ? soft + ' photo(s) are below 150 DPI. ' : ''}When you print, choose <b>Actual size (100%)</b>, not "Fit to page", or the printer rescales the millimetres set here. Pick a photo or best quality paper setting for color.`);
+  return asImg ? out : [{ name: `photo-sheet-${paper}.pdf`, blob: doc.output('blob') }];
 }
 
 async function imagesToPdf(items, o, P) {
@@ -1365,9 +1463,12 @@ const OPTS = [
   { k: 'sheet', label: 'Photos per page', type: 'select', choices: SHEET_N, def: '', hint: 'Starts at the smallest grid that fits all your photos on one page', when: c => c.tool === 'print-a4' },
   { k: 'paper', label: 'Paper', type: 'select', choices: [['a4', 'A4 (210 × 297 mm)'], ['letter', 'US Letter (8.5 × 11 in)']], def: 'a4', when: c => c.tool === 'print-a4' },
   { k: 'orient', label: 'Page direction', type: 'select', choices: [['portrait', 'Portrait (tall)'], ['landscape', 'Landscape (wide)']], def: 'portrait', when: c => c.tool === 'print-a4' },
-  { k: 'fit', label: 'Photo fit', type: 'select', choices: [['whole', 'Show the whole photo'], ['fill', 'Fill the space (crops edges)']], def: 'whole', when: c => c.tool === 'print-a4' },
+  { k: 'fit', label: 'Photo fit', type: 'select', choices: [['whole', 'Show the whole photo'], ['fill', 'Fill the space (crops edges)']], def: 'whole', when: c => c.tool === 'print-a4' && (c.o.style || 'grid') === 'grid' },
+  { k: 'style', label: 'Layout style', type: 'select', choices: SHEET_STYLES, def: 'grid', when: () => false },
+  { k: 'seed', label: 'Layout variation', type: 'number', def: 1, hint: 'Another number gives another arrangement', when: () => false },
+  { k: 'bg', label: 'Page color', type: 'select', choices: [['white', 'White'], ['cream', 'Cream'], ['black', 'Black (uses a lot of ink)']], def: 'white', when: c => c.tool === 'print-a4' },
   { k: 'margin', label: 'Margin (mm)', type: 'number', def: 10, hint: 'Most home printers cannot print the outer 3 to 5 mm', when: c => c.tool === 'print-a4' },
-  { k: 'rotate', label: 'Turn photos sideways when that fits better', type: 'check', def: false, hint: 'A wide photo on a tall page prints larger turned 90°', when: c => c.tool === 'print-a4' },
+  { k: 'rotate', label: 'Turn photos sideways when that fits better', type: 'check', def: false, hint: 'A wide photo on a tall page prints larger turned 90°', when: c => c.tool === 'print-a4' && (c.o.style || 'grid') === 'grid' },
   { k: 'delay', label: 'Seconds per image', type: 'number', def: 0.5, step: 0.1, when: c => c.fam === 'image' && c.t === 'gif' && !['gif', 'apng'].includes(c.f) },
   { k: 'fps', label: 'Frames / sec', type: 'number', def: 12, hint: 'GIF size grows roughly linearly with fps', when: c => ['gif', 'apng'].includes(c.t) && (c.fam === 'video' || ['gif', 'apng'].includes(c.f)) },
   { k: 'start', label: 'Start (s)', type: 'text', def: '', ph: '0', when: c => ['video', 'audio'].includes(c.fam) },
@@ -1399,11 +1500,12 @@ function renderWork() {
     ${dropHtml(tool.accept, tool.id === 'archive' ? 'One archive to convert, or several files to pack' : sheetTool ? 'Add several photos to combine them on one page. Nothing is uploaded.' : 'Batch is fine. Nothing is uploaded.')}
     ${filesHtml()}
     ${mismatch ? `<p class="verdict miss">${tool.to.includes(state.items[0].info.fmt) ? `This file is already ${esc(FMT[state.items[0].info.fmt])} (judging by its bytes, not its name).` : `This converter can't take ${esc(FMT[state.items[0].info.fmt])} input.`} Try ${suggestTool(state.items[0].info.fmt)}.</p>` : ''}
+    ${sheetTool ? stylePickHtml() : ''}
     <div class="opts" id="opts">
       <div class="opt"><label for="target">Convert to</label><select class="input" id="target" ${tg.length < 2 ? '' : ''}>${tg.map(t => `<option value="${t}" ${t === state.target ? 'selected' : ''}>${t.toUpperCase()}</option>`).join('')}</select></div>
       ${OPTS.filter(op => op.when({ ...ctx, t: state.target }) && !(sheetTool && ['width', 'maxsize'].includes(op.k))).map(optHtml).join('')}
     </div>
-    ${sheetTool ? '<div class="sheets" id="sheetPrev"></div><p class="sheet-cap" id="sheetCap"></p>' : `<div class="predict"><span>Before you convert, predict the output size:</span>
+    ${sheetTool ? `<div class="sheets" id="sheetPrev"></div>${['hero', 'mosaic', 'polaroid', 'scatter'].includes(state.opts.style) && state.items.length > 1 ? '<div class="sheet-tools"><button type="button" class="btn ghost" id="shuffleBtn">Shuffle layout</button></div>' : ''}<p class="sheet-cap" id="sheetCap"></p>` : `<div class="predict"><span>Before you convert, predict the output size:</span>
       ${['smaller', 'about the same', 'larger'].map(p => `<label><input type="radio" name="pred" value="${p}" ${state.predict === p ? 'checked' : ''}> ${p}</label>`).join('')}</div>`}
     <div class="go"><button class="btn" id="goBtn" ${state.items.length && state.target && !mismatch ? '' : 'disabled'}>${sheetTool ? 'Make ' + (state.target || 'pdf').toUpperCase() : 'Convert ' + (state.items.length > 1 ? state.items.length + ' files' : '')}</button>
       ${state.items.length ? '<button class="btn ghost" id="clearBtn">Clear</button>' : ''}<span class="status" id="status"></span></div>
@@ -1411,37 +1513,41 @@ function renderWork() {
     <div class="results" id="results"></div>`;
   if (sheetTool) sheetPreview();
 }
-// Live page preview for the print sheet. Uses the same sheetGeom/sheetPlace maths as the PDF writer, in percentages.
-function sheetPreview() {
+// Live page preview for the photo sheet. Uses the same sheetSlots/slotPlace maths as the file writer, in percentages.
+const loadDim = it => it.dimP || (it.dimP = new Promise(done => { const im = new Image(); im.onload = () => { it.dim = [im.naturalWidth, im.naturalHeight]; done(); }; im.onerror = () => done(); im.src = it.url || (it.url = URL.createObjectURL(it.file)); }));
+let sheetTok = 0;
+async function sheetPreview() {
   const el = $('#sheetPrev'); if (!el) return;
-  const o = collectOpts(), g = sheetGeom(o), items = state.items.filter(it => FAMILY[it.info.fmt] === 'image');
+  const items = state.items.filter(it => FAMILY[it.info.fmt] === 'image'), tok = ++sheetTok;
+  await Promise.all(items.map(loadDim)); if (tok !== sheetTok || !el.isConnected) return;
+  const o = collectOpts(), g = sheetGeom(o), style = o.style || 'grid';
   const pages = Math.max(1, Math.ceil(items.length / g.n)), pct = (a, b) => (a / b * 100).toFixed(3) + '%';
   el.innerHTML = '';
   for (let pg = 0; pg < pages; pg++) {
-    const sheet = document.createElement('div'); sheet.className = 'sheet'; sheet.style.aspectRatio = `${g.pw} / ${g.ph}`;
-    for (let slot = 0; slot < g.n; slot++) {
-      const cell = document.createElement('div'); cell.className = 'cell';
-      cell.style.cssText = `left:${pct(g.m + (slot % g.cols) * (g.cw + g.gap), g.pw)};top:${pct(g.m + Math.floor(slot / g.cols) * (g.ch + g.gap), g.ph)};width:${pct(g.cw, g.pw)};height:${pct(g.ch, g.ph)}`;
-      const it = items[pg * g.n + slot];
-      if (it) {
-        const box = document.createElement('div'), img = new Image(); box.className = 'ph'; img.alt = it.file.name;
-        const place = () => {
-          const iw = img.naturalWidth, ih = img.naturalHeight, p = sheetPlace(iw, ih, g, o);
-          box.style.width = pct(p.w, g.cw); box.style.height = pct(p.h, g.ch);
-          img.style.width = pct(iw * p.k, p.w); img.style.height = pct(ih * p.k, p.h);
-          img.style.transform = `translate(-50%,-50%)${p.rot ? ' rotate(90deg)' : ''}`;
-          cell.insertAdjacentHTML('beforeend', `<span class="dpi ${p.dpi < 150 ? 'low' : ''}" title="${iw} × ${ih} px printed ${p.w.toFixed(0)} × ${p.h.toFixed(0)} mm">${Math.round(p.dpi)} DPI${p.dpi < 150 ? ' · soft' : ''}</span>`);
-        };
-        img.onload = place;
-        img.onerror = () => { cell.innerHTML = `<span class="none">${esc(it.file.name)}<br>shown after converting</span>`; };
-        img.src = it.url || (it.url = URL.createObjectURL(it.file));
+    const batch = items.slice(pg * g.n, (pg + 1) * g.n), slots = sheetSlots(g, o, batch.map(it => it.dim || null), pg);
+    const sheet = document.createElement('div'); sheet.className = 'sheet'; sheet.style.aspectRatio = `${g.pw} / ${g.ph}`; sheet.style.background = SHEET_BG[o.bg] || '#fff';
+    slots.forEach((sl, i) => {
+      const it = batch[i], cell = document.createElement('div'); cell.className = 'cell' + (style === 'grid' ? ' guide' : '') + (sl.pad ? ' framed' : '');
+      cell.style.cssText = `left:${pct(sl.x, g.pw)};top:${pct(sl.y, g.ph)};width:${pct(sl.w, g.pw)};height:${pct(sl.h, g.ph)}${sl.rot ? `;transform:rotate(${sl.rot.toFixed(2)}deg)` : ''}`;
+      if (it && !it.dim) cell.innerHTML = `<span class="none">${esc(it.file.name)}<br>shown after converting</span>`;
+      else if (it) {
+        const [iw, ih] = it.dim, p = slotPlace(iw, ih, sl, o), box = document.createElement('div'), img = new Image();
+        box.className = 'ph'; box.style.cssText = `left:${pct(sl.w / 2 + p.ox, sl.w)};top:${pct(sl.h / 2 + p.oy, sl.h)};width:${pct(p.w, sl.w)};height:${pct(p.h, sl.h)}`;
+        img.alt = it.file.name; img.src = it.url; img.style.cssText = `width:${pct(iw * p.k, p.w)};height:${pct(ih * p.k, p.h)};transform:translate(-50%,-50%)${p.rot ? ' rotate(90deg)' : ''}`;
         box.append(img); cell.append(box);
+        cell.insertAdjacentHTML('beforeend', `<span class="dpi ${p.dpi < 150 ? 'low' : ''}" title="${iw} × ${ih} px printed ${p.w.toFixed(0)} × ${p.h.toFixed(0)} mm">${Math.round(p.dpi)} DPI${p.dpi < 150 ? ' · soft' : ''}</span>`);
       }
       sheet.append(cell);
-    }
+    });
     el.append(sheet);
   }
-  $('#sheetCap').innerHTML = `${items.length ? `<b>${pages} page${pages > 1 ? 's' : ''}</b> of ` : ''}${g.paper} ${g.land ? 'landscape' : 'portrait'} · each photo up to ${g.cw.toFixed(0)} × ${g.ch.toFixed(0)} mm. The dashed lines are guides and are not printed. The badge is the DPI each photo prints at: 300 is sharp, under 150 looks soft.`;
+  $('#sheetCap').innerHTML = `${items.length ? `<b>${pages} page${pages > 1 ? 's' : ''}</b> of ` : ''}${g.paper} ${g.land ? 'landscape' : 'portrait'}${style === 'grid' ? ` · each photo up to ${g.cw.toFixed(0)} × ${g.ch.toFixed(0)} mm. The dashed lines are guides and are not printed` : ''}. The badge is the DPI each photo prints at: 300 is sharp, under 150 looks soft.`;
+}
+// Tiny diagrams of each layout style, drawn with the real layout function on five sample photo shapes.
+function stylePickHtml() {
+  const o = collectOpts(), g = sheetGeom({ ...o, sheet: 6, margin: 14 }), sample = [[3, 2], [3, 4], [4, 3], [1, 1], [2, 3]], cur = o.style || 'grid', pc = (a, b) => (a / b * 100).toFixed(1) + '%';
+  return `<div class="stylepick" role="group" aria-label="Layout style">${SHEET_STYLES.map(([id, label]) => `<button type="button" class="stylebtn ${id === cur ? 'on' : ''}" data-style="${id}" aria-pressed="${id === cur}">
+    <span class="mini" style="aspect-ratio:${g.pw}/${g.ph}">${sheetSlots(g, { ...o, style: id, seed: 3 }, sample, 0).map(sl => `<i class="${sl.pad ? 'f' : ''}" style="left:${pc(sl.x, g.pw)};top:${pc(sl.y, g.ph)};width:${pc(sl.w, g.pw)};height:${pc(sl.h, g.ph)}${sl.rot ? `;transform:rotate(${sl.rot.toFixed(1)}deg)` : ''}"></i>`).join('')}</span>${esc(label)}</button>`).join('')}</div>`;
 }
 function filesHtml() {
   return `<div class="files">${state.items.map((it, i) => {
@@ -1606,6 +1712,8 @@ document.addEventListener('click', e => {
   const sel = e.target.closest('[data-sel]'); if (sel) { state.sel = +sel.dataset.sel; renderWork(); renderInspect(); switchHood('inspect'); return; }
   const hb = e.target.closest('[data-hood]'); if (hb) return switchHood(hb.dataset.hood);
   const vb = e.target.closest('[data-view]'); if (vb) return switchView(vb.dataset.view);
+  const sb = e.target.closest('[data-style]'); if (sb) { state.opts.style = sb.dataset.style; renderWork(); return; }
+  if (e.target.id === 'shuffleBtn') { state.opts.seed = (+state.opts.seed || 1) + 1; sheetPreview(); return; }
   if (e.target.id === 'goBtn') return run();
   if (e.target.id === 'clearBtn') { state.items = []; renderWork(); renderInspect(); }
 });
