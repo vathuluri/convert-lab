@@ -142,6 +142,39 @@ select.input{cursor:pointer}
 .mini i{position:absolute;background:#8d99a6}
 .mini i.f{outline:1.5px solid #fff;box-shadow:0 0 0 2px rgba(0,0,0,.25)}
 .sheet-tools{margin-top:12px}
+.ed-bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:18px}
+.ed-bar .btn,.ed-pagebar .btn{height:32px;padding:0 12px;font-weight:500;font-size:13px}
+.ed-bar .btn.on{background:var(--color-accent);color:var(--color-on-accent)}
+.ed-bar .sep{width:1px;height:22px;background:var(--color-border);margin:0 4px}
+.ed-bar label{font-size:13px;color:var(--color-text-secondary);display:inline-flex;align-items:center;gap:6px}
+.ed-bar input[type=number]{width:62px;height:32px;padding:4px 8px}
+.ed-bar input[type=color]{width:36px;height:32px;padding:2px;border:1px solid var(--color-border-emphasized);border-radius:var(--radius-element);background:none;cursor:pointer}
+.ed-hint{font-size:13px;line-height:19px;color:var(--color-text-secondary);margin:10px 0}
+.ed-thumbs{display:flex;gap:8px;overflow-x:auto;padding:4px 2px 10px}
+.ed-th{flex:0 0 auto;width:62px;border:2px solid transparent;border-radius:5px;background:none;padding:2px;cursor:pointer;color:var(--color-text-secondary);font:inherit;font-size:11px;text-align:center}
+.ed-th.on{border-color:var(--color-accent);color:var(--color-text-primary)}
+.ed-th canvas{display:block;width:100%;background:#fff;border:1px solid var(--color-border);min-height:40px}
+.ed-stage{background:var(--color-neutral);border-radius:var(--radius-element);padding:12px;overflow:auto;display:flex;justify-content:center}
+.ed-page{position:relative;flex:0 0 auto;background:#fff;box-shadow:0 1px 6px rgba(0,0,0,.28);line-height:0}
+.ed-page canvas{display:block}
+.ed-layer{position:absolute;inset:0;overflow:hidden;line-height:normal;touch-action:none}
+.ed-layer[data-mode=text]{cursor:text}
+.ed-layer[data-mode=cover],.ed-layer[data-mode=mark],.ed-layer[data-mode=draw]{cursor:crosshair}
+.ed-it{position:absolute;cursor:move;user-select:none;-webkit-user-select:none}
+.ed-it.sel{outline:1.5px dashed #2563eb;outline-offset:2px}
+.ed-it.text{white-space:pre;font-family:Arial,Helvetica,sans-serif;line-height:1.2;min-width:8px;min-height:1.2em}
+.ed-it.text[contenteditable=true]{cursor:text;user-select:text;-webkit-user-select:text;outline:1.5px solid #2563eb;outline-offset:2px;background:rgba(37,99,235,.07)}
+.ed-it.mark{mix-blend-mode:multiply;opacity:.45}
+.ed-it img,.ed-it svg{display:block;width:100%;height:100%;pointer-events:none}
+.ed-h{position:absolute;right:-7px;bottom:-7px;width:13px;height:13px;background:#2563eb;border:2px solid #fff;border-radius:50%;cursor:nwse-resize}
+.ed-hit{position:absolute;cursor:pointer;border-radius:2px;background:rgba(37,99,235,.08)}
+.ed-hit:hover{background:rgba(37,99,235,.22);outline:1px solid #2563eb}
+.ed-ghost{position:absolute;border:1.5px dashed #2563eb;background:rgba(37,99,235,.1);pointer-events:none}
+.ed-pagebar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:12px;font-size:13px;color:var(--color-text-secondary)}
+.ed-pagebar b{color:var(--color-text-primary);margin-right:6px}
+.ed-fields{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px 16px;margin-top:12px}
+.ed-sec{margin-top:24px;padding-top:18px;border-top:1px solid var(--color-border)}
+.ed-sec h3{font-size:15px;font-weight:600}
 .sheet-cap{margin-top:10px;font-size:13px;line-height:19px;color:var(--color-text-secondary)}
 .verdict{margin-top:12px;padding:10px 14px;border-radius:var(--radius-element);background:var(--color-success-muted);color:var(--color-on-success-muted);font-size:14px}
 .verdict.miss{background:var(--color-warning-muted);color:var(--color-on-warning-muted)}
@@ -275,6 +308,7 @@ details.quiz div{margin-top:6px;color:var(--color-text-secondary)}
 const CDN = {
   heic2any: 'https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js',
   jspdf: 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js',
+  pdflib: 'https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js',
   pdfjs: 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js',
   pdfjsWorker: 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js',
   mammoth: 'https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js',
@@ -485,6 +519,7 @@ const TOOLS = [
   ['Image', 'heic-png', 'HEIC to PNG', ['png'], '.heic,.heif'],
   ['Image', 'webp-jpg', 'WEBP to JPG', ['jpg'], '.webp'],
   ['Image', 'svg', 'SVG Converter', ['png', 'jpg', 'webp', 'pdf', 'ico'], '.svg'],
+  ['PDF & Documents', 'pdf-edit', 'PDF Editor'],
   ['PDF & Documents', 'pdf', 'PDF Converter', ['jpg', 'png', 'docx', 'txt', 'epub', 'html'], '.pdf'],
   ['PDF & Documents', 'document', 'Document Converter', ['pdf', 'docx', 'html', 'txt', 'md'], '.docx,.md,.txt,.html,.htm'],
   ['PDF & Documents', 'ebook', 'Ebook Converter', ['pdf', 'epub', 'txt', 'html'], '.epub,.pdf'],
@@ -585,6 +620,7 @@ const IDEAS = {
   gif: '<b>GIF allows only 256 colors per frame and stores every frame as a separate image.</b> Video codecs store mostly the changes between frames. That is why a 2 MB MP4 can become a 20 MB GIF. ffmpeg builds a custom palette from your clip to get the best 256 colors.',
   archive: '<b>ZIP compresses each file on its own, so you can open one file without reading the rest. TAR.GZ compresses everything as one stream</b>, which usually gives a better ratio but no random access. Both formats are written by hand here: the headers, CRC-32 and directory structure.',
   print: '<b>Several photos, one page.</b> Add your photos, pick a layout style, and save the sheet as a PDF or as one JPG or PNG image. Shuffle gives another arrangement of the same style. <b>Paper is measured in millimetres and photos in pixels. DPI connects the two.</b> A4 is 210 × 297 mm, which is 2480 × 3508 pixels at 300 dots per inch. Each photo in the preview shows the DPI it will really print at. Under about 150 it starts to look soft on paper.',
+  pdfedit: '<b>A PDF is edited by adding, not rewriting.</b> Each page is a list of drawing instructions. New text, pictures and cover boxes are appended to that list, and the file is saved again. So a cover box hides old text on paper and on screen, but the old text is still inside the file. Do not use it to hide secrets.',
   unit: '<b>Convert through one base unit.</b> Each unit stores one factor to the base, so n units need n factors instead of n² formulas. Temperature is the exception: it is an <i>affine</i> conversion (scale <i>and</i> offset).',
   time: '<b>A time zone is a set of rules, not a fixed offset.</b> America/New_York is −05:00 or −04:00 depending on the date. Converting a wall-clock time means asking the IANA tz database which offset applied at that moment.',
 };
@@ -593,6 +629,7 @@ function ideaFor(tool) {
   if (tool.id.startsWith('heic')) return IDEAS.heic;
   if (tool.id === 'png-svg') return IDEAS.svg;
   if (tool.id === 'print-a4') return IDEAS.print;
+  if (tool.id === 'pdf-edit') return IDEAS.pdfedit;
   if (tool.id === 'unit' || tool.id === 'time' || tool.id === 'archive') return IDEAS[tool.id];
   if (tool.group === 'GIF') return IDEAS.gif;
   if (tool.group === 'Video & Audio') return IDEAS.media;
@@ -1486,6 +1523,7 @@ function famOfTool() { const t = currentTool(); return t.group === 'Video & Audi
 
 function renderWork() {
   const tool = currentTool(), w = $('#work');
+  if (tool.id === 'pdf-edit') return renderPdfEdit(w, tool);
   if (tool.id === 'unit') return renderUnit(w, tool);
   if (tool.id === 'time') return renderTime(w, tool);
   if (tool.recipe !== undefined) return renderRecipe(w, tool);
@@ -1615,7 +1653,7 @@ function privacyHtml(it) {
 function renderInspect() {
   const el = $('#hood-inspect'), it = state.items[state.sel];
   const tool = currentTool();
-  if (tool.id === 'unit' || tool.id === 'time') { el.innerHTML = `<h5>Key idea</h5><p>${ideaFor(tool)}</p>`; return; }
+  if (tool.id === 'unit' || tool.id === 'time' || tool.id === 'pdf-edit') { el.innerHTML = `<h5>Key idea</h5><p>${ideaFor(tool)}</p>`; return; }
   if (!it) { el.innerHTML = '<p class="empty">Add a file to see its first bytes. The format is identified from its <b>magic number</b> (signature bytes), not from its name, the same way the Unix <code>file</code> command works.</p>'; return; }
   const e = EXT_ALIAS[extOf(it.file.name)] || extOf(it.file.name);
   const [o, l] = it.info.sig;
@@ -1634,6 +1672,7 @@ async function makeItem(file) {
   return { file, head, info, exif: info.fmt === 'jpg' ? readExif(head) : null };
 }
 async function addFiles(list) {
+  if (state.tool === 'pdf-edit') return edAdd(list);
   for (const file of list) state.items.push(await makeItem(file));
   state.sel = Math.max(0, state.items.length - list.length);
   if (currentTool().recipe === undefined && state.items.length && !targets().length) {
@@ -1748,6 +1787,338 @@ const UNITS = {
 };
 const ust = { cat: 'Length', val: '1', from: 'mi', to: 'km' };
 const nice = x => !isFinite(x) ? '—' : Math.abs(x) >= 1e9 || (Math.abs(x) < 1e-4 && x !== 0) ? x.toExponential(6) : (+x.toPrecision(10)).toLocaleString(undefined, { maximumFractionDigits: 8 });
+/* ============================================================
+   PDF EDITOR. pdf.js draws the pages. pdf-lib writes the changes.
+   All positions are kept in PDF points (1/72 inch) as seen on screen,
+   and converted to each page's own coordinate space when saving.
+   ============================================================ */
+const ED_MODES = [['select', 'Select'], ['edit', 'Replace text'], ['text', 'Add text'], ['cover', 'Cover'], ['mark', 'Highlight'], ['draw', 'Draw / sign']];
+const ED_HINT = {
+  select: 'Drag anything you added to move it. Double-click text to retype it. Drag the blue dot to resize. Delete removes the selected item.',
+  edit: 'Click a line of existing text. It is covered with the page color and a new text box with the same words appears on top, ready to retype. The font will be a standard one, so it may not match exactly.',
+  text: 'Click where the text should start, then type.',
+  cover: 'Drag a box over what you want to hide. It takes the page color under its corner. Pick another color after if needed.',
+  mark: 'Drag over the words to highlight.',
+  draw: 'Draw with the mouse or a finger. Good for a signature or initials. Switch to Select when done.',
+};
+const ed = { srcs: [], pages: [], items: [], cur: 0, mode: 'select', sel: null, color: '#111111', size: 14, zoom: 1, dpr: 1, undo: [], fields: [], name: 'document.pdf', busy: '', err: '', seq: 0, drag: null, tok: 0 };
+const edRot = p => (p.pg.rotate + p.rot) % 360;
+async function edLibs() { await loadScript('pdfjs'); window.pdfjsLib.GlobalWorkerOptions.workerSrc = CDN.pdfjsWorker; await loadScript('pdflib'); }
+async function imgToPdfBytes(file) {
+  const c = await toCanvas(await makeItem(file), NOPIPE, {}, { bg: '#ffffff', maxW: 2400 });
+  const d = await window.PDFLib.PDFDocument.create(), jpg = await d.embedJpg(c.toDataURL('image/jpeg', 0.9));
+  const W = c.width >= c.height ? 841.89 : 595.28, H = W * c.height / c.width;
+  d.addPage([W, H]).drawImage(jpg, { x: 0, y: 0, width: W, height: H });
+  return d.save();
+}
+async function edAdd(files) {
+  ed.busy = 'Opening…'; ed.err = ''; renderWork();
+  try {
+    await edLibs();
+    for (const f of files) {
+      let bytes = new Uint8Array(await f.arrayBuffer()); const fmt = sniff(bytes.subarray(0, 131072), f.name).fmt;
+      if (FAMILY[fmt] === 'image') bytes = await imgToPdfBytes(f);
+      else if (fmt !== 'pdf') throw new Error(`${f.name} is not a PDF or an image.`);
+      // pdf.js hands its buffer to a worker, so it gets a copy and pdf-lib keeps the original bytes.
+      const doc = await window.pdfjsLib.getDocument({ data: bytes.slice() }).promise.catch(e => { throw new Error(e?.name === 'PasswordException' ? `${f.name} is password protected. Remove the password first.` : `Could not read ${f.name}: ${e?.message || e}`); });
+      const first = !ed.srcs.length, si = ed.srcs.push({ bytes, doc, name: f.name }) - 1;
+      for (let i = 0; i < doc.numPages; i++) ed.pages.push({ s: si, i, rot: 0, pg: await doc.getPage(i + 1) });
+      if (first) { ed.name = f.name; ed.fields = await edReadFields(bytes); }
+    }
+  } catch (e) { ed.err = e.message; }
+  ed.busy = ''; renderWork();
+}
+async function edReadFields(bytes) {
+  try {
+    const L = window.PDFLib, d = await L.PDFDocument.load(bytes, { ignoreEncryption: true });
+    return d.getForm().getFields().map(f => {
+      const name = f.getName();
+      if (f instanceof L.PDFTextField) return { name, kind: 'text', value: f.getText() || '' };
+      if (f instanceof L.PDFCheckBox) return { name, kind: 'check', value: f.isChecked() };
+      if (f instanceof L.PDFDropdown) return { name, kind: 'pick', options: f.getOptions(), value: f.getSelected()[0] || '' };
+      if (f instanceof L.PDFRadioGroup) return { name, kind: 'pick', options: f.getOptions(), value: f.getSelected() || '' };
+      return null;
+    }).filter(Boolean);
+  } catch { return []; }
+}
+function edReset() { for (const s of ed.srcs) try { s.doc.destroy(); } catch {} Object.assign(ed, { srcs: [], pages: [], items: [], cur: 0, mode: 'select', sel: null, undo: [], fields: [], busy: '', err: '', drag: null }); renderWork(); }
+
+function renderPdfEdit(w, tool) {
+  const has = ed.pages.length; ed.cur = Math.max(0, Math.min(ed.cur, has - 1));
+  w.innerHTML = `<h2>${esc(tool.label)}</h2>
+    <div class="idea">${ideaFor(tool)}</div>
+    ${has ? '' : dropHtml('.pdf,image/*', 'Open a PDF to edit. Nothing is uploaded.')}
+    ${ed.busy ? `<p class="status" style="margin-top:14px">${esc(ed.busy)}</p>` : ''}
+    ${ed.err ? `<p class="verdict miss">${esc(ed.err)}</p>` : ''}
+    ${!has ? '' : `
+    <div class="ed-bar" role="toolbar" aria-label="Editing tools">
+      ${ED_MODES.map(([id, label]) => `<button type="button" class="btn ghost" data-edmode="${id}">${label}</button>`).join('')}
+      <button type="button" class="btn ghost" id="edImgBtn">Add picture</button><input type="file" id="edImg" accept="image/*" hidden>
+      <span class="sep"></span>
+      <label>Size <input class="input" type="number" id="edSize" min="4" max="200" value="${ed.size}"></label>
+      <label>Color <input type="color" id="edColor" value="${ed.color}"></label>
+      <span class="sep"></span>
+      <button type="button" class="btn ghost" id="edUndo">Undo</button>
+      <button type="button" class="btn ghost" id="edDel">Delete</button>
+    </div>
+    <p class="ed-hint" id="edHint"></p>
+    <div class="ed-thumbs" id="edThumbs"></div>
+    <div class="ed-stage" id="edStage"><div class="ed-page"><canvas id="edCanvas"></canvas><div class="ed-layer" id="edLayer"></div></div></div>
+    <div class="ed-pagebar"><b>Page ${ed.cur + 1} of ${has}</b>
+      <button type="button" class="btn ghost" data-edpage="up" ${ed.cur ? '' : 'disabled'}>Move earlier</button>
+      <button type="button" class="btn ghost" data-edpage="down" ${ed.cur < has - 1 ? '' : 'disabled'}>Move later</button>
+      <button type="button" class="btn ghost" data-edpage="rot">Rotate</button>
+      <button type="button" class="btn ghost" data-edpage="del" ${has > 1 ? '' : 'disabled'}>Delete page</button>
+      <button type="button" class="btn ghost" id="edMoreBtn">Add pages (PDF or pictures)</button><input type="file" id="edMore" accept=".pdf,image/*" multiple hidden>
+    </div>
+    ${ed.fields.length ? `<div class="ed-sec"><h3>Form fields (${ed.fields.length})</h3><p class="ed-hint">This PDF has fillable fields. Values typed here are written into the file when you save. The page preview above does not show them.</p>
+      <div class="ed-fields">${ed.fields.map((f, i) => `<div class="opt"><label for="edf${i}">${esc(f.name)}</label>${f.kind === 'check' ? `<label class="chk"><input type="checkbox" id="edf${i}" data-edf="${i}" ${f.value ? 'checked' : ''}> Checked</label>` : f.kind === 'pick' ? `<select class="input" id="edf${i}" data-edf="${i}"><option value=""></option>${f.options.map(v => `<option ${v === f.value ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select>` : `<input class="input" id="edf${i}" data-edf="${i}" value="${esc(f.value)}">`}</div>`).join('')}</div></div>` : ''}
+    <div class="go"><button class="btn" id="edSave">Save PDF</button><button class="btn ghost" id="edClose">Close</button><span class="status" id="status"></span></div>
+    <div class="results" id="results"></div>`}`;
+  if (!has) return;
+  const L = $('#edLayer');
+  L.onpointerdown = edDown; L.onpointermove = edMove; L.onpointerup = edUp; L.onpointercancel = edUp;
+  L.ondblclick = e => { const el = (e.target.closest('.ed-it') || document.elementFromPoint(e.clientX, e.clientY)?.closest?.('.ed-it')); const it = el && ed.items.find(i => i.id == el.dataset.id); if (it?.type === 'text') edEdit(it); };
+  w.querySelectorAll('[data-edmode]').forEach(b => b.onclick = () => edMode(b.dataset.edmode));
+  w.querySelectorAll('[data-edpage]').forEach(b => b.onclick = () => edPageOp(b.dataset.edpage));
+  w.querySelectorAll('[data-edf]').forEach(el => el.onchange = () => { const f = ed.fields[+el.dataset.edf]; f.value = el.type === 'checkbox' ? el.checked : el.value; f.dirty = true; });
+  $('#edImgBtn').onclick = () => $('#edImg').click(); $('#edImg').onchange = e => { if (e.target.files[0]) edAddImage(e.target.files[0]); e.target.value = ''; };
+  $('#edMoreBtn').onclick = () => $('#edMore').click(); $('#edMore').onchange = e => { if (e.target.files.length) edAdd([...e.target.files]); };
+  $('#edSize').oninput = e => { const v = Math.max(4, Math.min(200, +e.target.value || 14)); ed.size = v; if (ed.sel?.type === 'text') { ed.sel.size = v; edLayerDraw(); } };
+  $('#edColor').oninput = e => { ed.color = e.target.value; if (ed.sel && ed.sel.type !== 'image' && ed.sel.type !== 'mark') { ed.sel.color = ed.color; edLayerDraw(); } };
+  $('#edUndo').onclick = () => { const f = ed.undo.pop(); if (f) { f(); ed.sel = null; renderWork(); } };
+  $('#edDel').onclick = edDelete; $('#edSave').onclick = edSave; $('#edClose').onclick = edReset;
+  edBar(); edThumbs(); edDraw();
+}
+function edBar() {
+  $$('[data-edmode]').forEach(b => b.classList.toggle('on', b.dataset.edmode === ed.mode));
+  const h = $('#edHint'); if (h) h.textContent = ED_HINT[ed.mode];
+  const L = $('#edLayer'); if (L) L.dataset.mode = ed.mode;
+  if ($('#edUndo')) { $('#edUndo').disabled = !ed.undo.length; $('#edDel').disabled = !ed.sel; }
+  if (ed.sel?.type === 'text' && $('#edSize')) $('#edSize').value = Math.round(ed.sel.size * 10) / 10;
+  if (ed.sel?.color && /^#[0-9a-f]{6}$/i.test(ed.sel.color) && $('#edColor')) $('#edColor').value = ed.sel.color;
+}
+async function edMode(m) { ed.mode = m; ed.sel = null; if (m === 'edit') await edLines(ed.pages[ed.cur]); edBar(); edLayerDraw(); }
+async function edThumbs() {
+  const box = $('#edThumbs'), tok = ed.tok; box.innerHTML = '';
+  const cs = ed.pages.map((p, k) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'ed-th' + (k === ed.cur ? ' on' : ''); b.onclick = () => { ed.cur = k; ed.sel = null; renderWork(); }; const c = document.createElement('canvas'); b.append(c, String(k + 1)); box.append(b); return c; });
+  box.children[ed.cur]?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  for (const [k, p] of ed.pages.entries()) {
+    if (k >= 80 || tok !== ed.tok || !cs[k].isConnected) break;
+    const v1 = p.pg.getViewport({ scale: 1, rotation: edRot(p) }), vp = p.pg.getViewport({ scale: 116 / v1.width, rotation: edRot(p) });
+    cs[k].width = vp.width; cs[k].height = vp.height;
+    try { await p.pg.render({ canvasContext: cs[k].getContext('2d'), viewport: vp }).promise; } catch {}
+  }
+}
+async function edDraw() {
+  const p = ed.pages[ed.cur], stage = $('#edStage'), cv = $('#edCanvas'), tok = ++ed.tok; if (!p || !cv) return;
+  const rot = edRot(p), v1 = p.pg.getViewport({ scale: 1, rotation: rot });
+  ed.zoom = Math.min(1.5, (stage.clientWidth - 26) / v1.width); ed.dpr = Math.min(2, window.devicePixelRatio || 1);
+  const vp = p.pg.getViewport({ scale: ed.zoom * ed.dpr, rotation: rot });
+  if (ed.task) { try { ed.task.cancel(); await ed.task.promise; } catch {} }
+  if (tok !== ed.tok || !cv.isConnected) return;
+  cv.width = Math.round(vp.width); cv.height = Math.round(vp.height); cv.style.width = v1.width * ed.zoom + 'px'; cv.style.height = v1.height * ed.zoom + 'px';
+  edLayerDraw(); // show the added items right away; the page picture follows
+  ed.task = p.pg.render({ canvasContext: cv.getContext('2d', { willReadFrequently: true }), viewport: vp });
+  try { await ed.task.promise; } catch { return; }
+  if (ed.mode === 'edit') await edLines(p);
+  edLayerDraw();
+}
+// Group pdf.js text runs into lines, so one click replaces a whole line.
+async function edLines(p) {
+  const rot = edRot(p); if (p.lines && p.linesRot === rot) return;
+  const vp = p.pg.getViewport({ scale: 1, rotation: rot }), tc = await p.pg.getTextContent();
+  const runs = tc.items.filter(i => i.str && i.str.trim()).map(i => { const t = window.pdfjsLib.Util.transform(vp.transform, i.transform), h = Math.hypot(t[2], t[3]); return { str: i.str, x: t[4], base: t[5], h, w: i.width, flat: Math.abs(t[1]) < 0.02 * h && t[0] > 0 }; }).filter(r => r.flat && r.h > 2);
+  runs.sort((a, b) => Math.abs(a.base - b.base) > Math.min(a.h, b.h) * 0.3 ? a.base - b.base : a.x - b.x);
+  const lines = [];
+  for (const r of runs) {
+    const l = lines.at(-1), gap = l ? r.x - (l.x + l.w) : 0;
+    if (l && Math.abs(l.base - r.base) < l.h * 0.3 && Math.abs(l.h - r.h) < l.h * 0.25 && gap > -l.h * 0.5 && gap < l.h * 1.5) { l.str += (gap > l.h * 0.2 && !/\s$/.test(l.str) && !/^\s/.test(r.str) ? ' ' : '') + r.str; l.w = r.x + r.w - l.x; }
+    else lines.push({ ...r });
+  }
+  p.lines = lines; p.linesRot = rot;
+}
+function edLayerDraw() {
+  const L = $('#edLayer'), p = ed.pages[ed.cur], z = ed.zoom; if (!L || !p) return; L.innerHTML = ''; L.dataset.mode = ed.mode;
+  if (ed.mode === 'edit') (p.lines || []).forEach((l, i) => { const d = document.createElement('div'); d.className = 'ed-hit'; d.dataset.i = i; d.title = l.str; d.style.cssText = `left:${(l.x - 1) * z}px;top:${(l.base - l.h * 0.95) * z}px;width:${(l.w + 2) * z}px;height:${l.h * 1.25 * z}px`; L.append(d); });
+  for (const it of ed.items) {
+    if (it.page !== p) continue;
+    const d = document.createElement('div'); d.className = `ed-it ${it.type}${ed.sel === it ? ' sel' : ''}`; d.dataset.id = it.id;
+    d.style.left = it.x * z + 'px'; d.style.top = it.y * z + 'px';
+    if (it.type === 'text') { d.style.fontSize = it.size * z + 'px'; d.style.color = it.color; d.textContent = it.text; }
+    else {
+      d.style.width = it.w * z + 'px'; d.style.height = it.h * z + 'px';
+      if (it.type === 'cover') d.style.background = it.color;
+      else if (it.type === 'mark') d.style.background = '#ffe600';
+      else if (it.type === 'image') d.innerHTML = `<img src="${it.src}" alt="">`;
+      else d.innerHTML = `<svg viewBox="0 0 ${it.w0} ${it.h0}" preserveAspectRatio="none" style="overflow:visible"><polyline points="${it.pts.map(q => q[0].toFixed(1) + ',' + q[1].toFixed(1)).join(' ')}" fill="none" stroke="${it.color}" stroke-width="${it.lw}" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+      if (ed.sel === it) d.insertAdjacentHTML('beforeend', '<span class="ed-h"></span>');
+    }
+    L.append(d);
+  }
+}
+function edNew(o) { const it = { id: ++ed.seq, page: ed.pages[ed.cur], ...o }; ed.items.push(it); ed.sel = it; ed.undo.push(() => { ed.items = ed.items.filter(i => i !== it); }); edLayerDraw(); edBar(); return it; }
+function edDelete() { const it = ed.sel; if (!it) return; const at = ed.items.indexOf(it); ed.items.splice(at, 1); ed.sel = null; ed.undo.push(() => ed.items.splice(at, 0, it)); edLayerDraw(); edBar(); }
+function edEdit(it) {
+  ed.sel = it; edLayerDraw(); edBar();
+  const el = $(`#edLayer [data-id="${it.id}"]`); if (!el) return;
+  el.contentEditable = 'true'; el.focus();
+  const r = document.createRange(); r.selectNodeContents(el); r.collapse(false); const sl = getSelection(); sl.removeAllRanges(); sl.addRange(r);
+  el.oninput = () => { it.text = el.innerText.replace(/\n$/, ''); };
+  el.onkeydown = e => { if (e.key === 'Escape') el.blur(); e.stopPropagation(); };
+  el.onblur = () => { it.text = el.innerText.replace(/\n$/, ''); if (!it.text.trim()) { ed.items = ed.items.filter(i => i !== it); if (ed.sel === it) ed.sel = null; } edLayerDraw(); edBar(); };
+}
+// The page color at a point, read from the rendered canvas, so a cover box blends in.
+function edSample(x, y) {
+  const cv = $('#edCanvas'), k = ed.zoom * ed.dpr, px = Math.max(0, Math.min(cv.width - 1, Math.round(x * k))), py = Math.max(0, Math.min(cv.height - 1, Math.round(y * k)));
+  try { const d = cv.getContext('2d').getImageData(px, py, 1, 1).data; return '#' + [d[0], d[1], d[2]].map(v => v.toString(16).padStart(2, '0')).join(''); } catch { return '#ffffff'; }
+}
+function edReplaceLine(l) {
+  const n = ed.undo.length;
+  edNew({ type: 'cover', x: l.x - 1, y: l.base - l.h * 0.95, w: l.w + 2, h: l.h * 1.25, color: edSample(l.x - 2, l.base - l.h * 0.5) });
+  const t = edNew({ type: 'text', x: l.x, y: l.base - l.h * 0.95, text: l.str, size: Math.round(l.h * 10) / 10, color: ed.color });
+  const two = ed.undo.splice(n); ed.undo.push(() => two.forEach(f => f()));
+  ed.mode = 'select'; edBar(); edEdit(t);
+}
+async function edAddImage(file) {
+  const c = await toCanvas(await makeItem(file), NOPIPE, {}, { maxW: 1600 }), p = ed.pages[ed.cur], v = p.pg.getViewport({ scale: 1, rotation: edRot(p) });
+  const w = Math.min(180, v.width * 0.4), h = w * c.height / c.width;
+  ed.mode = 'select'; edNew({ type: 'image', x: (v.width - w) / 2, y: (v.height - h) / 2, w, h, src: c.toDataURL('image/png') });
+}
+function edPt(e) { const r = $('#edLayer').getBoundingClientRect(); return [(e.clientX - r.left) / ed.zoom, (e.clientY - r.top) / ed.zoom]; }
+function edDown(e) {
+  if (e.target.isContentEditable) return; // typing in a text box
+  const L = $('#edLayer'), [x, y] = edPt(e), el = e.target.closest('.ed-it'), it = el && ed.items.find(i => i.id == el.dataset.id);
+  if (document.activeElement?.isContentEditable) document.activeElement.blur();
+  if (ed.mode === 'edit') { const h = e.target.closest('.ed-hit'); if (h) { e.preventDefault(); edReplaceLine(ed.pages[ed.cur].lines[+h.dataset.i]); } return; }
+  if (ed.mode === 'text' && !it) { e.preventDefault(); const t = edNew({ type: 'text', x, y: y - ed.size * 0.6, text: '', size: ed.size, color: ed.color }); ed.mode = 'select'; edBar(); edEdit(t); return; }
+  if (['cover', 'mark', 'draw'].includes(ed.mode)) {
+    e.preventDefault(); L.setPointerCapture(e.pointerId);
+    const g = document.createElement('div'); g.className = 'ed-ghost'; if (ed.mode === 'draw') g.style.cssText = 'inset:0;border:0;background:none'; L.append(g);
+    ed.drag = { kind: ed.mode, x0: x, y0: y, pts: [[x, y]], el: g }; return;
+  }
+  if (!it) { if (ed.sel) { ed.sel = null; edLayerDraw(); edBar(); } return; }
+  e.preventDefault(); const size = e.target.classList.contains('ed-h');
+  if (ed.sel !== it) { ed.sel = it; edLayerDraw(); edBar(); }
+  L.setPointerCapture(e.pointerId);
+  ed.drag = { kind: size ? 'size' : 'move', it, x0: x, y0: y, o: { x: it.x, y: it.y, w: it.w, h: it.h } };
+}
+function edMove(e) {
+  const d = ed.drag; if (!d) return; const [x, y] = edPt(e), z = ed.zoom;
+  if (d.kind === 'move' || d.kind === 'size') {
+    const it = d.it, el = $(`#edLayer [data-id="${it.id}"]`); d.moved = true;
+    if (d.kind === 'move') { it.x = d.o.x + x - d.x0; it.y = d.o.y + y - d.y0; }
+    else { it.w = Math.max(6, d.o.w + x - d.x0); it.h = it.type === 'image' && !e.shiftKey ? it.w * d.o.h / d.o.w : Math.max(6, d.o.h + y - d.y0); }
+    if (el) { el.style.left = it.x * z + 'px'; el.style.top = it.y * z + 'px'; if (it.type !== 'text') { el.style.width = it.w * z + 'px'; el.style.height = it.h * z + 'px'; } }
+  } else if (d.kind === 'draw') { d.pts.push([x, y]); d.el.innerHTML = `<svg style="position:absolute;inset:0;width:100%;height:100%;overflow:visible"><polyline points="${d.pts.map(q => (q[0] * z).toFixed(1) + ',' + (q[1] * z).toFixed(1)).join(' ')}" fill="none" stroke="${ed.color}" stroke-width="${1.6 * z}" stroke-linecap="round" stroke-linejoin="round"/></svg>`; }
+  else d.el.style.cssText = `left:${Math.min(d.x0, x) * z}px;top:${Math.min(d.y0, y) * z}px;width:${Math.abs(x - d.x0) * z}px;height:${Math.abs(y - d.y0) * z}px`;
+}
+function edUp(e) {
+  const d = ed.drag; ed.drag = null; if (!d) return;
+  if (d.kind === 'move' || d.kind === 'size') { if (d.moved) { const it = d.it, o = d.o; ed.undo.push(() => Object.assign(it, o)); edBar(); } return; }
+  d.el.remove(); const [x, y] = edPt(e);
+  if (d.kind === 'draw') {
+    if (d.pts.length < 3) return;
+    const xs = d.pts.map(q => q[0]), ys = d.pts.map(q => q[1]), X = Math.min(...xs), Y = Math.min(...ys), W = Math.max(1, Math.max(...xs) - X), H = Math.max(1, Math.max(...ys) - Y);
+    edNew({ type: 'draw', x: X, y: Y, w: W, h: H, w0: W, h0: H, pts: d.pts.map(q => [q[0] - X, q[1] - Y]), color: ed.color, lw: 1.6 }); ed.sel = null; edLayerDraw(); edBar(); return;
+  }
+  const X = Math.min(d.x0, x), Y = Math.min(d.y0, y), W = Math.abs(x - d.x0), H = Math.abs(y - d.y0); if (W < 3 || H < 3) return;
+  edNew(d.kind === 'cover' ? { type: 'cover', x: X, y: Y, w: W, h: H, color: edSample(X - 1, Y - 1) } : { type: 'mark', x: X, y: Y, w: W, h: H });
+}
+function edPageOp(op) {
+  const k = ed.cur, p = ed.pages[k]; ed.sel = null;
+  if (op === 'rot') {
+    // Items live in on-screen coordinates, so they turn with the page: (x, y) becomes (H - y - h, x).
+    const v = p.pg.getViewport({ scale: 1, rotation: edRot(p) }), mine = ed.items.filter(i => i.page === p), was = mine.map(i => ({ ...i }));
+    p.rot = (p.rot + 90) % 360;
+    ed.items = ed.items.filter(i => i.page !== p || i.type === 'cover' || i.type === 'mark' || i.type === 'image');
+    for (const i of ed.items) if (i.page === p) { const { x, y, w, h } = i; i.x = v.height - y - h; i.y = x; i.w = h; i.h = w; if (i.type === 'image') { i.w = w; i.h = h; i.x = v.height - y - h / 2 - w / 2; i.y = x + w / 2 - h / 2; } }
+    ed.undo.push(() => { p.rot = (p.rot + 270) % 360; ed.items = ed.items.filter(i => i.page !== p).concat(was.map((o, j) => Object.assign(mine[j], o))); });
+  } else if (op === 'del') {
+    const gone = ed.items.filter(i => i.page === p); ed.pages.splice(k, 1); ed.items = ed.items.filter(i => i.page !== p);
+    ed.undo.push(() => { ed.pages.splice(k, 0, p); ed.items.push(...gone); });
+  } else {
+    const j = op === 'up' ? k - 1 : k + 1; if (j < 0 || j >= ed.pages.length) return;
+    [ed.pages[k], ed.pages[j]] = [ed.pages[j], ed.pages[k]]; ed.cur = j;
+    ed.undo.push(() => { const a = ed.pages.indexOf(p), b = a + (k - j); [ed.pages[a], ed.pages[b]] = [ed.pages[b], ed.pages[a]]; });
+  }
+  renderWork();
+}
+document.addEventListener('keydown', e => {
+  if (state.tool !== 'pdf-edit' || !ed.sel || e.target.isContentEditable || e.target.closest?.('input,select,textarea')) return;
+  if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); edDelete(); }
+});
+
+// Write the result with pdf-lib. Returns the bytes of the new PDF.
+async function edBuild() {
+  const L = window.PDFLib, { PDFDocument, rgb, degrees, StandardFonts } = L;
+  const hex = c => { const m = /^#?([0-9a-f]{6})$/i.exec(c || '') || [0, '000000']; return rgb(...[0, 2, 4].map(i => parseInt(m[1].slice(i, i + 2), 16) / 255)); };
+  // Same pages in the same order: change the original file in place, which keeps its form, bookmarks and links.
+  const inPlace = ed.srcs.length === 1 && ed.pages.length === ed.srcs[0].doc.numPages && ed.pages.every((p, k) => p.s === 0 && p.i === k);
+  const docs = await Promise.all(ed.srcs.map(s => PDFDocument.load(s.bytes, { ignoreEncryption: true })));
+  if (ed.fields.some(f => f.dirty) || (!inPlace && ed.fields.length)) {
+    try {
+      const form = docs[0].getForm();
+      for (const f of ed.fields) if (f.dirty) try { if (f.kind === 'text') form.getTextField(f.name).setText(f.value); else if (f.kind === 'check') { const c = form.getCheckBox(f.name); f.value ? c.check() : c.uncheck(); } else if (f.value) form.getField(f.name).select(f.value); } catch {}
+      if (!inPlace) form.flatten(); // copied pages lose the form, so its values are drawn onto the page first
+    } catch {}
+  }
+  let out = docs[0], pages;
+  if (inPlace) pages = out.getPages();
+  else {
+    out = await PDFDocument.create(); pages = [];
+    // one copyPages call per source file, so shared fonts and images are copied once, not once per page
+    const copies = await Promise.all(docs.map((d, si) => out.copyPages(d, [...new Set(ed.pages.filter(p => p.s === si).map(p => p.i))])));
+    const idx = docs.map((d, si) => [...new Set(ed.pages.filter(p => p.s === si).map(p => p.i))]), used = new Set();
+    for (const p of ed.pages) {
+      let pg = copies[p.s][idx[p.s].indexOf(p.i)];
+      if (used.has(pg)) [pg] = await out.copyPages(docs[p.s], [p.i]); used.add(pg);
+      out.addPage(pg); pages.push(pg);
+    }
+  }
+  const font = await out.embedFont(StandardFonts.Helvetica);
+  for (const [k, p] of ed.pages.entries()) {
+    const page = pages[k], rot = edRot(p), vp = p.pg.getViewport({ scale: 1, rotation: rot });
+    if (p.rot) page.setRotation(degrees(rot));
+    // Screen point (y down) → this page's own space (y up, possibly rotated). The angle keeps added things upright on a turned page.
+    const pt = (x, y) => { const [X, Y] = vp.convertToPdfPoint(x, y); return { x: X, y: Y }; };
+    const a = pt(0, 0), b = pt(1, 0), rotate = degrees(Math.round(Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI));
+    for (const it of ed.items) {
+      if (it.page !== p) continue;
+      if (it.type === 'cover') page.drawRectangle({ ...pt(it.x, it.y + it.h), width: it.w, height: it.h, rotate, color: hex(it.color) });
+      else if (it.type === 'mark') page.drawRectangle({ ...pt(it.x, it.y + it.h), width: it.w, height: it.h, rotate, color: rgb(1, 0.9, 0), opacity: 0.4, blendMode: L.BlendMode.Multiply });
+      else if (it.type === 'image') page.drawImage(await out.embedPng(it.src), { ...pt(it.x, it.y + it.h), width: it.w, height: it.h, rotate });
+      else if (it.type === 'draw') { const sx = it.w / it.w0, sy = it.h / it.h0, q = it.pts.map(v => pt(it.x + v[0] * sx, it.y + v[1] * sy)); for (let i = 1; i < q.length; i++) page.drawLine({ start: q[i - 1], end: q[i], thickness: it.lw, color: hex(it.color), lineCap: L.LineCapStyle.Round }); }
+      else if (it.type === 'text') {
+        const lines = it.text.split('\n'); let plain = true;
+        try { font.encodeText(lines.join('')); } catch { plain = false; }
+        if (plain) lines.forEach((ln, j) => { if (ln) page.drawText(ln, { ...pt(it.x, it.y + it.size * 0.95 + j * it.size * 1.2), size: it.size, font, color: hex(it.color), rotate }); });
+        else {
+          // The built-in PDF fonts only cover Western European letters. Anything else is drawn as a sharp picture of the text.
+          const c = document.createElement('canvas'), x = c.getContext('2d'), S = 4, f = `${it.size * S}px Arial, Helvetica, sans-serif`; x.font = f;
+          const w = Math.max(...lines.map(ln => x.measureText(ln).width)) / S + 2, h = lines.length * it.size * 1.2 + it.size * 0.2;
+          c.width = Math.ceil(w * S); c.height = Math.ceil(h * S); x.font = f; x.fillStyle = it.color;
+          lines.forEach((ln, j) => x.fillText(ln, 0, (it.size * 0.95 + j * it.size * 1.2) * S));
+          page.drawImage(await out.embedPng(c.toDataURL('image/png')), { ...pt(it.x, it.y + h), width: w, height: h, rotate });
+        }
+      }
+    }
+  }
+  return out.save();
+}
+async function edSave() {
+  const btn = $('#edSave'); btn.disabled = true; setStatus('Writing the PDF…'); const t0 = performance.now();
+  if (document.activeElement?.isContentEditable) document.activeElement.blur();
+  try {
+    const bytes = await edBuild(), blob = new Blob([bytes], { type: 'application/pdf' }), url = URL.createObjectURL(blob), name = baseOf(ed.name) + '-edited.pdf';
+    const before = ed.srcs.reduce((a, s) => a + s.bytes.length, 0);
+    $('#results').innerHTML = `<div class="res"><div class="nm">${esc(name)}<div class="meta">${fmtBytes(blob.size)} · ${ed.pages.length} page${ed.pages.length > 1 ? 's' : ''} · ${ed.items.length} change${ed.items.length === 1 ? '' : 's'} added</div></div><a class="btn ghost" href="${url}" target="_blank" rel="noopener">Open</a><a class="btn" href="${url}" download="${esc(name)}">Download</a></div>
+      <div class="verdict">${fmtBytes(before)} → ${fmtBytes(blob.size)}. The original page content is still in the file. Your changes were added on top of it, and the file was written again with pdf-lib.</div>`;
+    setStatus(`Saved in ${((performance.now() - t0) / 1000).toFixed(1)}s`);
+  } catch (e) { $('#results').innerHTML = `<div class="res err">${esc('Could not save: ' + e.message)}</div>`; setStatus(''); }
+  btn.disabled = false;
+}
+
 function renderUnit(w, tool) {
   const C = UNITS[ust.cat], names = Object.keys(C.u);
   if (!names.includes(ust.from)) ust.from = names[0];
