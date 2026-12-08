@@ -466,7 +466,7 @@ const TOOLS = [
   ['Video & Audio', 'mov-mp4', 'MOV to MP4', ['mp4'], '.mov,video/quicktime'],
   ['Video & Audio', 'mp3-ogg', 'MP3 to OGG', ['ogg'], '.mp3,audio/mpeg'],
   ['Image', 'image', 'Image Converter', ['png', 'jpg', 'webp', 'ico', 'svg', 'pdf', 'gif'], 'image/*,.heic,.heif,.jfif'],
-  ['Image', 'print-a4', 'A4 Photo Print Sheet', ['pdf'], 'image/*,.heic,.heif'],
+  ['Image', 'print-a4', 'Combine Photos for Print', ['pdf', 'jpg', 'png'], 'image/*,.heic,.heif'],
   ['Image', 'webp-png', 'WEBP to PNG', ['png'], '.webp'],
   ['Image', 'jfif-png', 'JFIF to PNG', ['png'], '.jfif,.jpg,.jpeg'],
   ['Image', 'png-svg', 'PNG to SVG', ['svg'], '.png,.jpg,.jpeg,.webp'],
@@ -506,7 +506,7 @@ const RECIPES = [
   { id: 'r-gif', label: 'Clip → shareable GIF', recipe: 'gif:duration=6,width=480,fps=12', accept: 'video/*', why: 'The first 6 seconds at 480 px and 12 fps. That is where GIF size stays reasonable. The palette is built from your clip.' },
   { id: 'r-web', label: 'Web-ready photos (no GPS)', recipe: 'webp:width=1600,quality=80', accept: 'image/*,.heic,.heif', why: '1600 px WebP at quality 80 is a strong default for websites. Re-encoding drops EXIF, so camera details and GPS location do not leak.' },
   { id: 'r-pdf', label: 'Phone photos → one PDF', recipe: 'jpg:width=1800,quality=82|pdf:page=a4', accept: 'image/*,.heic,.heif', why: 'Two steps: normalize every photo (HEIC included) to a 1800 px JPEG, then lay them out as A4 pages in one PDF.' },
-  { id: 'r-print', label: 'Photos → A4 print sheet', recipe: 'pdf:sheet=4,fit=fill', accept: 'image/*,.heic,.heif', why: 'Four photos per A4 portrait page, each cropped to fill its space and rendered at up to 300 DPI. Change sheet to 1, 2, 6 or 9. For a live page preview use the A4 Photo Print Sheet tool.' },
+  { id: 'r-print', label: 'Photos → A4 print sheet', recipe: 'pdf:sheet=4,fit=fill', accept: 'image/*,.heic,.heif', why: 'Four photos per A4 portrait page, each cropped to fill its space and rendered at up to 300 DPI. Change sheet to 1, 2, 6 or 9. For a live page preview, or a JPG/PNG instead of a PDF, use the Combine Photos for Print tool.' },
   { id: 'r-podcast', label: 'Podcast audio from video', recipe: 'mp3:bitrate=128k', accept: 'video/*,audio/*', why: 'Speech sounds fine at 128 kbps MP3. Dropping the video stream usually removes over 90% of the bytes.' },
   { id: 'r-favicon', label: 'Logo → favicon', recipe: 'ico', accept: 'image/*,.svg', why: 'One .ico holding 16, 32, 48, 64, 128 and 256 px PNGs, so every browser and Windows surface gets a sharp icon.' },
   { id: 'r-custom', label: 'Build your own recipe', recipe: 'mp4:duration=10|gif:width=480', accept: '', why: 'Chain any steps. Each step\'s output feeds the next. Copy the link and anyone, person or agent, can run the same pipeline on their own file.' },
@@ -573,7 +573,7 @@ const IDEAS = {
   docs: '<b>DOCX and EPUB are ZIP files.</b> DOCX holds XML (<code>word/document.xml</code>) and EPUB holds XHTML pages plus a manifest. The ZIP reader here is written by hand and lists every entry in the Pipeline tab.',
   gif: '<b>GIF allows only 256 colors per frame and stores every frame as a separate image.</b> Video codecs store mostly the changes between frames. That is why a 2 MB MP4 can become a 20 MB GIF. ffmpeg builds a custom palette from your clip to get the best 256 colors.',
   archive: '<b>ZIP compresses each file on its own, so you can open one file without reading the rest. TAR.GZ compresses everything as one stream</b>, which usually gives a better ratio but no random access. Both formats are written by hand here: the headers, CRC-32 and directory structure.',
-  print: '<b>Paper is measured in millimetres and photos in pixels. DPI connects the two.</b> A4 is 210 × 297 mm, which is 2480 × 3508 pixels at 300 dots per inch. Each photo in the preview shows the DPI it will really print at. Under about 150 it starts to look soft on paper.',
+  print: '<b>Several photos, one page.</b> Add your photos and they are arranged on a single A4 sheet, which you can save as a PDF or as one JPG or PNG image. <b>Paper is measured in millimetres and photos in pixels. DPI connects the two.</b> A4 is 210 × 297 mm, which is 2480 × 3508 pixels at 300 dots per inch. Each photo in the preview shows the DPI it will really print at. Under about 150 it starts to look soft on paper.',
   unit: '<b>Convert through one base unit.</b> Each unit stores one factor to the base, so n units need n factors instead of n² formulas. Temperature is the exception: it is an <i>affine</i> conversion (scale <i>and</i> offset).',
   time: '<b>A time zone is a set of rules, not a fixed offset.</b> America/New_York is −05:00 or −04:00 depending on the date. Converting a wall-clock time means asking the IANA tz database which offset applied at that moment.',
 };
@@ -923,12 +923,14 @@ async function fitImage(src, target, maxBytes, P) {
 }
 
 /* Photo print sheet: N photos per A4/Letter page, sized in millimetres and rendered at up to 300 DPI. */
+const SHEET_N = [1, 2, 3, 4, 6, 8, 9, 12];
+const autoSheet = n => SHEET_N.find(x => x >= n) || 12; // smallest grid that puts every photo on one page
 const PAPER = { a4: [210, 297, 'A4'], letter: [215.9, 279.4, 'US Letter'] };
 function sheetGeom(o) {
-  const n = [1, 2, 4, 6, 9].includes(+o.sheet) ? +o.sheet : 1;
+  const n = SHEET_N.includes(+o.sheet) ? +o.sheet : 1;
   let [pw, ph, paper] = PAPER[o.paper] || PAPER.a4;
   const land = o.orient === 'landscape'; if (land) [pw, ph] = [ph, pw];
-  let [cols, rows] = { 1: [1, 1], 2: [1, 2], 4: [2, 2], 6: [2, 3], 9: [3, 3] }[n]; if (land) [cols, rows] = [rows, cols];
+  let [cols, rows] = { 1: [1, 1], 2: [1, 2], 3: [1, 3], 4: [2, 2], 6: [2, 3], 8: [2, 4], 9: [3, 3], 12: [3, 4] }[n]; if (land) [cols, rows] = [rows, cols];
   const m = o.margin === '' || o.margin == null || !isFinite(+o.margin) ? 10 : Math.max(0, Math.min(40, +o.margin)), gap = n > 1 ? 4 : 0;
   return { n, pw, ph, paper, land, cols, rows, m, gap, cw: (pw - 2 * m - gap * (cols - 1)) / cols, ch: (ph - 2 * m - gap * (rows - 1)) / rows };
 }
@@ -939,14 +941,17 @@ function sheetPlace(iw, ih, g, o) {
   const k = o.fit === 'fill' ? Math.max(g.cw / w0, g.ch / h0) : Math.min(g.cw / w0, g.ch / h0);
   return { rot, k, w: Math.min(g.cw, w0 * k), h: Math.min(g.ch, h0 * k), dpi: 25.4 / k };
 }
-async function photoSheet(items, o, P) {
-  await P.time('Loaded jsPDF', '', () => loadScript('jspdf'));
-  const { jsPDF } = window.jspdf, g = sheetGeom(o), fmt = [g.pw, g.ph], orient = g.land ? 'l' : 'p';
-  const doc = new jsPDF({ unit: 'mm', format: fmt, orientation: orient });
+async function photoSheet(items, o, P, target = 'pdf') {
+  const asImg = target !== 'pdf', g = sheetGeom(o), fmt = [g.pw, g.ph], orient = g.land ? 'l' : 'p', px = mm => Math.round(mm / 25.4 * 300);
+  let doc, page, pctx; const out = [], pagesN = Math.ceil(items.length / g.n);
+  const newPage = () => { page = document.createElement('canvas'); page.width = px(g.pw); page.height = px(g.ph); pctx = page.getContext('2d'); pctx.fillStyle = '#fff'; pctx.fillRect(0, 0, page.width, page.height); pctx.imageSmoothingQuality = 'high'; };
+  const endPage = async () => { out.push({ name: `photo-sheet-${o.paper === 'letter' ? 'letter' : 'a4'}${pagesN > 1 ? '-' + (out.length + 1) : ''}.${target}`, blob: await canvasBlob(page, MIME[target], (+o.quality || 92) / 100) }); };
+  if (asImg) { newPage(); P.note(`Page image: ${page.width} × ${page.height} px`, `${g.pw} × ${g.ph} mm at 300 dots per inch. One ${target.toUpperCase()} per page, so it prints at exact size from any photo app.`); }
+  else { await P.time('Loaded jsPDF', '', () => loadScript('jspdf')); doc = new window.jspdf.jsPDF({ unit: 'mm', format: fmt, orientation: orient }); }
   P.note(`${g.paper} ${g.land ? 'landscape' : 'portrait'}: ${g.pw} × ${g.ph} mm`, `${g.n} photo${g.n > 1 ? 's' : ''} per page in a ${g.cols} × ${g.rows} grid. With a ${g.m} mm margin${g.gap ? ' and a ' + g.gap + ' mm gap' : ''}, each photo gets up to <b>${g.cw.toFixed(0)} × ${g.ch.toFixed(0)} mm</b>.`);
   let soft = 0;
   for (const [i, it] of items.entries()) {
-    if (i && i % g.n === 0) doc.addPage(fmt, orient);
+    if (i && i % g.n === 0) { if (asImg) { await endPage(); newPage(); } else doc.addPage(fmt, orient); }
     const c = await toCanvas(it, new Pipe(it.file.name + ' → sheet'), o, { bg: '#ffffff', maxW: 0 });
     const p = sheetPlace(c.width, c.height, g, o), slot = i % g.n;
     // Never invent pixels: render at 300 DPI, or at the photo's own resolution when it has fewer.
@@ -954,13 +959,15 @@ async function photoSheet(items, o, P) {
     t.width = Math.max(1, Math.round(p.w / p.k * s)); t.height = Math.max(1, Math.round(p.h / p.k * s));
     const x = t.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, t.width, t.height); x.imageSmoothingQuality = 'high';
     x.translate(t.width / 2, t.height / 2); if (p.rot) x.rotate(Math.PI / 2); x.scale(s, s); x.drawImage(c, -c.width / 2, -c.height / 2);
-    doc.addImage(t.toDataURL('image/jpeg', 0.92), 'JPEG', g.m + (slot % g.cols) * (g.cw + g.gap) + (g.cw - p.w) / 2, g.m + Math.floor(slot / g.cols) * (g.ch + g.gap) + (g.ch - p.h) / 2, p.w, p.h);
+    const X = g.m + (slot % g.cols) * (g.cw + g.gap) + (g.cw - p.w) / 2, Y = g.m + Math.floor(slot / g.cols) * (g.ch + g.gap) + (g.ch - p.h) / 2;
+    if (asImg) pctx.drawImage(t, px(X), px(Y), px(p.w), px(p.h)); else doc.addImage(t.toDataURL('image/jpeg', 0.92), 'JPEG', X, Y, p.w, p.h);
     if (p.dpi < 150) soft++;
     P.note(`${esc(it.file.name)}: ${p.w.toFixed(0)} × ${p.h.toFixed(0)} mm at ${Math.round(p.dpi)} DPI`, `${c.width} × ${c.height} px spread over ${(p.w / 25.4).toFixed(1)} × ${(p.h / 25.4).toFixed(1)} inches${p.rot ? ', turned 90° to fit' : ''}${o.fit === 'fill' ? ', edges cropped to fill the space' : ''}. ${p.dpi >= 300 ? 'More than the printer can use, so it was scaled down to 300 DPI.' : p.dpi >= 150 ? 'Enough for a clean print.' : 'Under 150 DPI: this will look soft. Use more photos per page or a larger original.'}`);
   }
   const pages = Math.ceil(items.length / g.n);
   P.note(`Wrote ${pages} page${pages > 1 ? 's' : ''}`, `${soft ? soft + ' photo(s) are below 150 DPI. ' : ''}When you print, choose <b>Actual size (100%)</b>, not "Fit to page", or the printer rescales the millimetres set here. Pick a photo or best quality paper setting for color.`);
-  return [{ name: `photo-sheet-${(o.paper || 'a4') === 'letter' ? 'letter' : 'a4'}.pdf`, blob: doc.output('blob') }];
+  if (asImg) { await endPage(); return out; }
+  return [{ name: `photo-sheet-${o.paper === 'letter' ? 'letter' : 'a4'}.pdf`, blob: doc.output('blob') }];
 }
 
 async function imagesToPdf(items, o, P) {
@@ -1275,6 +1282,7 @@ async function convArchive(items, target, o, P) {
 async function convertBatch(items, target, o) {
   const fam = FAMILY[items[0].info.fmt];
   if (['zip', 'tar', 'tgz'].includes(target)) { const P = new Pipe(`${items.length} file(s) → ${target}`); return convArchive(items, target, o, P); }
+  if (fam === 'image' && o.sheet && ['jpg', 'png'].includes(target)) { const P = new Pipe(`${items.length} photo(s) → ${target.toUpperCase()} sheet`); return photoSheet(items, o, P, target); }
   if (fam === 'image' && target === 'pdf') { const P = new Pipe(`${items.length} image(s) → PDF`); return imagesToPdf(items, o, P); }
   if (fam === 'image' && target === 'gif' && (items.length > 1 || !['gif', 'apng'].includes(items[0].info.fmt))) { const P = new Pipe(`${items.length} image(s) → GIF`); return imagesToGif(items, o, P); }
   const out = [];
@@ -1354,7 +1362,7 @@ const OPTS = [
   { k: 'width', label: 'Max width (px)', type: 'number', def: '', ph: 'original', hint: 'Resize; height follows the aspect ratio', when: c => (c.fam === 'image' && !['ico', 'pdf'].includes(c.t)) || (['video', 'image'].includes(c.fam) && ['gif', 'apng', 'mp4', 'webm', 'mov', 'mkv', 'avi'].includes(c.t)) },
   { k: 'colors', label: 'Colors', type: 'select', choices: [2, 4, 8, 16, 32, 64], def: 16, hint: 'Fewer colors = simpler paths', when: c => c.t === 'svg' },
   { k: 'page', label: 'Page size', type: 'select', choices: [['fit', 'Fit image'], ['a4', 'A4 with margins']], def: 'fit', when: c => c.fam === 'image' && c.t === 'pdf' && c.tool !== 'print-a4' },
-  { k: 'sheet', label: 'Photos per page', type: 'select', choices: [1, 2, 4, 6, 9], def: '', hint: 'Fewer photos per page = bigger prints', when: c => c.tool === 'print-a4' },
+  { k: 'sheet', label: 'Photos per page', type: 'select', choices: SHEET_N, def: '', hint: 'Starts at the smallest grid that fits all your photos on one page', when: c => c.tool === 'print-a4' },
   { k: 'paper', label: 'Paper', type: 'select', choices: [['a4', 'A4 (210 × 297 mm)'], ['letter', 'US Letter (8.5 × 11 in)']], def: 'a4', when: c => c.tool === 'print-a4' },
   { k: 'orient', label: 'Page direction', type: 'select', choices: [['portrait', 'Portrait (tall)'], ['landscape', 'Landscape (wide)']], def: 'portrait', when: c => c.tool === 'print-a4' },
   { k: 'fit', label: 'Photo fit', type: 'select', choices: [['whole', 'Show the whole photo'], ['fill', 'Fill the space (crops edges)']], def: 'whole', when: c => c.tool === 'print-a4' },
@@ -1384,19 +1392,20 @@ function renderWork() {
   if (!tg.includes(state.target)) state.target = tg[0] || null;
   const ctx = optCtx();
   const mismatch = state.items.length && !tg.length, sheetTool = tool.id === 'print-a4';
+  if (sheetTool && !state.sheetPicked) state.opts.sheet = autoSheet(state.items.length || 1);
   w.innerHTML = `
     <h2>${esc(tool.label)}</h2>
     <div class="idea">${ideaFor(tool)}</div>
-    ${dropHtml(tool.accept, tool.id === 'archive' ? 'One archive to convert, or several files to pack' : sheetTool ? 'Add the photos you want to print. Nothing is uploaded.' : 'Batch is fine. Nothing is uploaded.')}
+    ${dropHtml(tool.accept, tool.id === 'archive' ? 'One archive to convert, or several files to pack' : sheetTool ? 'Add several photos to combine them on one page. Nothing is uploaded.' : 'Batch is fine. Nothing is uploaded.')}
     ${filesHtml()}
     ${mismatch ? `<p class="verdict miss">${tool.to.includes(state.items[0].info.fmt) ? `This file is already ${esc(FMT[state.items[0].info.fmt])} (judging by its bytes, not its name).` : `This converter can't take ${esc(FMT[state.items[0].info.fmt])} input.`} Try ${suggestTool(state.items[0].info.fmt)}.</p>` : ''}
     <div class="opts" id="opts">
       <div class="opt"><label for="target">Convert to</label><select class="input" id="target" ${tg.length < 2 ? '' : ''}>${tg.map(t => `<option value="${t}" ${t === state.target ? 'selected' : ''}>${t.toUpperCase()}</option>`).join('')}</select></div>
-      ${OPTS.filter(op => op.when({ ...ctx, t: state.target })).map(optHtml).join('')}
+      ${OPTS.filter(op => op.when({ ...ctx, t: state.target }) && !(sheetTool && ['width', 'maxsize'].includes(op.k))).map(optHtml).join('')}
     </div>
     ${sheetTool ? '<div class="sheets" id="sheetPrev"></div><p class="sheet-cap" id="sheetCap"></p>' : `<div class="predict"><span>Before you convert, predict the output size:</span>
       ${['smaller', 'about the same', 'larger'].map(p => `<label><input type="radio" name="pred" value="${p}" ${state.predict === p ? 'checked' : ''}> ${p}</label>`).join('')}</div>`}
-    <div class="go"><button class="btn" id="goBtn" ${state.items.length && state.target && !mismatch ? '' : 'disabled'}>${sheetTool ? 'Make print PDF' : 'Convert ' + (state.items.length > 1 ? state.items.length + ' files' : '')}</button>
+    <div class="go"><button class="btn" id="goBtn" ${state.items.length && state.target && !mismatch ? '' : 'disabled'}>${sheetTool ? 'Make ' + (state.target || 'pdf').toUpperCase() : 'Convert ' + (state.items.length > 1 ? state.items.length + ' files' : '')}</button>
       ${state.items.length ? '<button class="btn ghost" id="clearBtn">Clear</button>' : ''}<span class="status" id="status"></span></div>
     <div class="bar"><i id="bar"></i></div>
     <div class="results" id="results"></div>`;
@@ -1581,7 +1590,7 @@ const ratioText = (a, b) => b <= a ? `${(a / b).toFixed(1)}× smaller than input
 function collectOpts() {
   const o = {};
   for (const op of OPTS) o[op.k] = state.opts[op.k] ?? op.def;
-  if (state.tool === 'print-a4') o.sheet = o.sheet || 1; else o.sheet = '';
+  if (state.tool === 'print-a4') o.sheet = o.sheet || autoSheet(state.items.length || 1); else o.sheet = '';
   return o;
 }
 function switchHood(which) {
@@ -1606,6 +1615,7 @@ document.addEventListener('change', e => {
   if (e.target.id === 'target') { state.target = e.target.value; renderWork(); return; }
   if (e.target.name === 'pred') { state.predict = e.target.value; return; }
   const k = e.target.dataset?.opt;
+  if (k === 'sheet') state.sheetPicked = true;
   if (k) { state.opts[k] = e.target.type === 'checkbox' ? e.target.checked : e.target.value; if (e.target.type === 'checkbox') renderWork(); else if (state.tool === 'print-a4') sheetPreview(); }
 });
 document.addEventListener('input', e => { const k = e.target.dataset?.opt; if (k && e.target.type === 'range') { state.opts[k] = e.target.value; const s = $('#v-' + k); if (s) s.textContent = e.target.value; } });

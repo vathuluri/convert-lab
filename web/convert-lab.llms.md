@@ -59,7 +59,7 @@ Tools: `convert_files`, `inspect_files`, `plan_conversion`, `list_conversions`, 
 
 ## Options
 
-`quality` (40–100) · `width` (px) · `maxsize` ("10MB": solves bitrate from duration for audio/video, binary-searches quality for images) · `start`, `duration` (s) · `fps` · `crf` · `bitrate` ("128k") · `copy` (remux without re-encoding) · `colors` (SVG tracing) · `page` ("fit" | "a4") · `sheet` (1, 2, 4, 6 or 9 photos per printed page; setting it turns images → PDF into a print sheet) with `paper` ("a4" | "letter"), `orient` ("portrait" | "landscape"), `fit` ("whole" | "fill", fill crops edges), `margin` (mm, default 10), `rotate` (turn a photo 90° when that prints larger) · `delay` (s per image in GIFs) · `dpi`, `pages` ("1-3,7") for PDFs · `engine` ("html2pdf" | "print"; agents should leave this as html2pdf)
+`quality` (40–100) · `width` (px) · `maxsize` ("10MB": solves bitrate from duration for audio/video, binary-searches quality for images) · `start`, `duration` (s) · `fps` · `crf` · `bitrate` ("128k") · `copy` (remux without re-encoding) · `colors` (SVG tracing) · `page` ("fit" | "a4") · `sheet` (1, 2, 3, 4, 6, 8, 9 or 12 photos combined per printed page; setting it turns images → PDF, JPG or PNG into a print sheet, one 300 DPI image per page for JPG/PNG) with `paper` ("a4" | "letter"), `orient` ("portrait" | "landscape"), `fit` ("whole" | "fill", fill crops edges), `margin` (mm, default 10), `rotate` (turn a photo 90° when that prints larger) · `delay` (s per image in GIFs) · `dpi`, `pages` ("1-3,7") for PDFs · `engine` ("html2pdf" | "print"; agents should leave this as html2pdf)
 
 ## Behaviors worth knowing
 

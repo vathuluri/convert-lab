@@ -21,7 +21,7 @@ Then ask in plain words: "convert clip.mov to an mp4 under 10 MB", "turn these H
 ## What is in the app
 
 - Converters for media (ffmpeg.wasm), images (canvas encoders, libheif), PDF (pdf.js), DOCX, EPUB and ZIP/TAR.
-- **A4 Photo Print Sheet**: 1, 2, 4, 6 or 9 photos per A4 or Letter page, with a live preview that shows the DPI each photo prints at.
+- **Combine Photos for Print**: up to 12 photos on one A4 or Letter page, saved as a PDF, JPG or PNG, with a live preview that shows the DPI each photo prints at.
 - Recipes: chained steps you can share as a link, such as `mp4:maxsize=10MB|gif:width=480`.
 - A Pipeline tab that explains each step, including every ffmpeg flag.
 - An agent API (`window.convertLab`) and WebMCP tools. See [web/convert-lab.llms.md](web/convert-lab.llms.md).
